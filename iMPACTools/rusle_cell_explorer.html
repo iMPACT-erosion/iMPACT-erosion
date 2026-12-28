@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#183748;background:white;font:14px/1.45 system-ui,sans-serif}
+main{border:1px solid #cededb;border-radius:12px;padding:12px;max-width:970px}
+nav,.line{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+button,select{font:inherit;color:#174957;background:white;border:1px solid #aec5c7;border-radius:6px;padding:5px 10px;cursor:pointer}
+button[aria-pressed=true],#pin{background:#09695e;color:white;border-color:#09695e}
+button:disabled{opacity:.45;cursor:default}
+#layout{display:grid;grid-template-columns: minmax(0,1.8fr) minmax(255px,1fr);gap:14px;margin-top:12px}
+#map{display:block;width:100%;height:auto;max-height:350px;cursor:crosshair;outline-offset:2px}
+aside{background:#f1f7f6;border-radius:9px;padding:12px}
+h3{font-size:16px;margin:0 0 6px}p{margin:6px 0}
+#bar{height:10px;border-radius:2px;margin:6px 0 1px}
+.between{display:flex;justify-content:space-between;font-size:12px}
+#value{font-size:21px;color:#073d74;font-weight:650}
+#note{color:#69450b;min-height:22px}
+#saved{color:#7b360c}input{width:100%;accent-color:#09695e}
+#mark{stroke:#003b89}#reference{stroke:#ac4603}
+.framed{fill:none;stroke-width:2.4;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 1px white)}
+@media(max-width:600px){#layout{grid-template-columns:1fr}#map{max-height:205px}}
+</style>
+<main>
+<nav><strong id="site"></strong>
+<button data-layer="K">K · Soil</button><button data-layer="LS">LS · Terrain</button>
+<button data-layer="A">A · Soil loss</button></nav>
+<div id="layout"><section>
+<svg id="map" xmlns="http://www.w3.org/2000/svg" aria-label="Select a coloured cell or use the row and column menus">
+<image id="raster" style="image-rendering:pixelated"/>
+<rect id="reference" class="framed" visibility="hidden"/>
+<circle id="mark" class="framed" visibility="hidden"/>
+</svg>
+<div id="bar"></div><div class="between"><span id="lo"></span><strong id="units"></strong><span id="hi"></span></div>
+<p id="note" role="status">Click a coloured cell. White areas are excluded.</p>
+<div class="line"><label>Row <select id="row"></select></label><label>Column <select id="col"></select></label>
+<button id="pick" disabled>Go</button></div>
+</section>
+<aside><h3 id="title">Choose your first cell</h3>
+<div id="info" aria-live="polite">Start on K or LS. Which location do you think loses the most soil?</div>
+<div id="value"></div>
+<label for="cut">Try reducing C by <b id="percent">50%</b></label>
+<input id="cut" type="range" min="0" max="100" step="5" value="50">
+<div id="trial"></div>
+<hr style="border:0;border-top:1px solid #c9dcd8">
+<div class="line"><button id="pin" disabled>Keep for comparison</button><button id="reset">Clear</button></div>
+<p id="saved"></p>
+</aside></div>
+</main>
+<script>
+const data=__RUSLE_DATA__, el=id=>document.getElementById(id);
+const {height,width,cells,layers,R,C,P,ha}=data;
+const map=el('map'), row=el('row'), col=el('col');
+let current=null, saved=null;
+el('site').textContent=data.site;
+map.setAttribute('viewBox',[0,0,width,height].join(' '));
+el('raster').setAttribute('width',width);
+el('raster').setAttribute('height',height);
+const menus={};
+for(const index of Object.keys(cells)){
+  const r=Math.floor(index/width);
+  if(!menus[r]) menus[r]=[];
+  menus[r].push(index%width);
+}
+row.add(new Option('—',''));
+for(const r of Object.keys(menus))row.add(new Option(r,r));
+function columns(){
+  col.replaceChildren();
+  for(const c of menus[row.value]||[])col.add(new Option(c,c));
+  el('pick').disabled=row.value==='';
+}
+row.onchange=columns;
+function showLayer(key){
+  const layer=layers[key];
+  el('raster').setAttribute('href',layer.png);
+  el('bar').style.background='linear-gradient(to right,'+layer.colors.join(',')+')';
+  for(const id of ['lo','hi','units'])el(id).textContent=layer[id];
+  for(const b of document.querySelectorAll('[data-layer]'))b.setAttribute('aria-pressed',String(b.dataset.layer===key));
+}
+for(const b of document.querySelectorAll('[data-layer]'))b.onclick=()=>showLayer(b.dataset.layer);
+showLayer('K');
+function coords(index){return [Math.floor(index/width),index%width]}
+function render(){
+  const cut=Number(el('cut').value);
+  el('percent').textContent=cut+'%';
+  el('pin').disabled=current===null;
+  el('mark').setAttribute('visibility',current===null?'hidden':'visible');
+  el('reference').setAttribute('visibility',saved===null?'hidden':'visible');
+  if(current===null)return;
+  const [r,c]=coords(current), [k,ls,a]=cells[current];
+  const radius=width*.012;
+  const mark=el('mark');
+  mark.setAttribute('cx',c+.5);mark.setAttribute('cy',r+.5);mark.setAttribute('r',radius);
+  el('title').textContent='Blue ring · row '+r+', column '+c;
+  el('info').textContent='R × K × LS × C × P = '+R+' × '+k.toFixed(5)+' × '+ls.toFixed(2)+' × '+C+' × '+P;
+  el('value').textContent=a.toFixed(2)+' t/ha/yr';
+  const after=a*(1-cut/100);
+  el('trial').textContent='New rate: '+after.toFixed(2)+' t/ha/yr. This cell saves '+((a-after)*ha*1000).toFixed(1)+' kg/yr.';
+  if(saved!==null){
+    const [sr,sc]=coords(saved), original=cells[saved][2];
+    const box=el('reference');
+    box.setAttribute('x',sc+.5-radius*1.35);box.setAttribute('y',sr+.5-radius*1.35);
+    box.setAttribute('width',radius*2.7);box.setAttribute('height',radius*2.7);
+    el('saved').textContent='Orange square ('+sr+', '+sc+'): '+original.toFixed(2)+' t/ha/yr. '+
+      (current===saved?'Pick another cell.':'Blue minus orange: '+(a-original).toFixed(2)+' t/ha/yr.');
+  }
+}
+function selectCell(r,c){
+  const i=r*width+c;
+  if(r<0||r>=height||c<0||c>=width||!(i in cells)){
+    el('note').textContent='Outside the modelled area. Select a coloured cell.';
+    return;
+  }
+  current=i;row.value=String(r);columns();col.value=String(c);
+  el('note').textContent='Switch layers to inspect the same cell. Rows and columns start at 0.';
+  render();
+}
+map.onclick=event=>{
+  const p=map.createSVGPoint();p.x=event.clientX;p.y=event.clientY;
+  const q=p.matrixTransform(map.getScreenCTM().inverse());
+  selectCell(Math.floor(q.y),Math.floor(q.x));
+};
+el('pick').onclick=()=>selectCell(Number(row.value),Number(col.value));
+el('cut').oninput=render;
+el('pin').onclick=()=>{saved=current;render()};
+el('reset').onclick=()=>{
+  current=saved=null;row.value='';columns();
+  el('title').textContent='Choose your first cell';
+  for(const id of ['info','value','trial','saved'])el(id).textContent='';
+  el('note').textContent='Click a coloured cell. White areas are excluded.';
+  el('cut').value=50;render();
+};
+</script></html>

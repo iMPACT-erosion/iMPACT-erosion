@@ -14,3 +14,6 @@ dependencies:
   - numba
   - scipy
   - openpyxl
+  - pip
+  - pip:
+      - safepython==0.1.1
