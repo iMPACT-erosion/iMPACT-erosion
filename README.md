@@ -1,5 +1,7 @@
 # iMPACT-erosion
 
+[Browse all 30 notebooks](NOTEBOOKS.md) or [open the interactive lesson guide](https://impact-erosion.github.io/) to launch a practice on Binder.
+
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.13503877.svg)](https://doi.org/10.5281/zenodo.13503877)
 
 iMPACT-erosion is a project that aims to democratise soil erosion modelling by fostering a more educational, playful and exploratory experience. To achieve this goal, the project adopts a learn-by-doing approach, allowing users of varying modeling expertise – from novices to experts – to get familiar with soil erosion modeling concepts and procedures simply by interacting with modelling tools.

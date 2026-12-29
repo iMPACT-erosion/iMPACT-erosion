@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<style>
+body{margin:0;font:14px/1.45 system-ui;color:#17384a;background:white}
+main{max-width:900px;border:1px solid #cadeda;border-radius:10px;padding:12px}
+section{display:grid;grid-template-columns:58% 1fr;gap:12px}
+svg{width:100%;height:auto;max-height:270px;cursor:crosshair}
+aside{padding:10px;background:#eff7f5;border-radius:8px}
+#bar{height:10px}#scale{display:flex;justify-content:space-between}
+button{padding:6px;border:1px solid teal;color:#075b54;background:white;border-radius:6px}
+strong{font-size:17px}p{margin:6px 0}
+@media(max-width:550px){section{display:block}svg{max-height:150px}}
+</style>
+<main><strong id="title"></strong><p id="hint">Click a coloured cell to compare its probability with the area mean.</p>
+<section><div>
+<svg xmlns="http://www.w3.org/2000/svg" id="map"><image id="layer" style="image-rendering:pixelated"/>
+<rect id="square" stroke="#682b92" fill="none" visibility="hidden"/>
+<circle id="ring" stroke="#003777" fill="none" visibility="hidden"/></svg>
+<div id="bar"></div><div id="scale"><span>0%</span><span>50%</span><span>100%</span></div></div>
+<aside><b id="average"></b><p id="cell">No cell selected.</p>
+<button id="keep" disabled>Keep for comparison</button> <button id="clear">Clear</button>
+<p id="difference"></p></aside></section></main>
+<script>
+const d=__DATA__, el=id=>document.getElementById(id), map=el('map');
+const {width:w,height:h,cells,ratios}=d;
+let current=null, saved=null;
+function attrs(id,values){for(const [k,v] of Object.entries(values))el(id).setAttribute(k,v)}
+attrs('map',{viewBox:[0,0,w,h].join(' ')});
+attrs('layer',{width:w,height:h,href:d.layer.png});
+el('bar').style.background='linear-gradient(to right,'+d.layer.colors.join(',')+')';
+el('title').textContent='Probability of exceeding '+d.threshold+' t/ha/yr';
+el('average').textContent='Area mean above threshold: '+d.average.toFixed(1)+'%';
+function point(i){return [i%w+.5,Math.floor(i/w)+.5]}
+function render(){
+  const [x,y]=point(current),[a,p]=cells[current];
+  attrs('ring',{cx:x,cy:y,r:4,visibility:'visible'});
+  const median=a*(ratios[Math.floor(ratios.length/2)]+ratios[Math.floor((ratios.length-1)/2)])/2;
+  el('cell').textContent='Blue ring · row '+(y-.5)+', column '+(x-.5)+' · '+p.toFixed(1)+'% above threshold. Median loss: '+median.toFixed(2)+' t/ha/yr.';
+  el('keep').disabled=false;
+  el('hint').textContent='Choose another cell. White areas are excluded.';
+  if(saved!==null){
+    const [sx,sy]=point(saved),base=cells[saved][1];
+    attrs('square',{x:sx-6,y:sy-6,width:12,height:12,visibility:'visible'});
+    el('difference').textContent='Purple square: '+base.toFixed(1)+'%. Blue minus purple: '+(p-base).toFixed(1)+' percentage points.';
+  }
+}
+map.onclick=e=>{
+  const pt=map.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
+  const q=pt.matrixTransform(map.getScreenCTM().inverse());
+  const i=Math.floor(q.y)*w+Math.floor(q.x);
+  if(q.x<0||q.x>=w||q.y<0||q.y>=h||!(i in cells)){
+    el('hint').textContent='Outside the modelled area. Click a coloured cell.';return;
+  }
+  current=i;render();
+};
+el('keep').onclick=()=>{saved=current;render()};
+el('clear').onclick=()=>{
+  current=saved=null;
+  for(const id of ['ring','square'])attrs(id,{visibility:'hidden'});
+  el('keep').disabled=true;el('cell').textContent='No cell selected.';el('difference').textContent='';
+};
+</script></html>

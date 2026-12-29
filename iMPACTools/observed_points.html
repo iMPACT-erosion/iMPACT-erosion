@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<style>
+body{font:14px/1.45 system-ui;color:#17384a;background:white;margin:0}
+main{border:1px solid #cadeda;border-radius:12px;padding:12px;max-width:980px}
+section{display:grid;grid-template-columns:52% 48%;align-items:center}
+svg{display:block;width:100%;max-height:290px}circle{cursor:pointer}
+#bar{height:9px}#scale{display:flex;justify-content:space-between;font-size:12px}
+p{margin:6px 0}select{font:inherit;padding:4px}aside{background:#edf6f4;padding:8px}
+</style>
+<main><b>Click a point on either plot or choose an ID.</b>
+<section><div><svg id="map" xmlns="http://www.w3.org/2000/svg"><image id="layer" style="image-rendering:pixelated"/></svg>
+<div id="bar"></div><div id="scale"><span id="lo"></span><b id="units"></b><span id="hi"></span></div></div>
+<svg id="plot" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 285"></svg></section>
+<aside><label>Point <select id="pick"></select></label>
+<p id="values"></p><p id="omit"></p></aside></main>
+<script>
+const d=__DATA__, el=id=>document.getElementById(id), map=el('map'),plot=el('plot'),pick=el('pick');
+function attrs(node,values){for(const [k,v] of Object.entries(values))node.setAttribute(k,v)}
+function add(parent,type,props,text=''){
+ const n=document.createElementNS(parent.namespaceURI,type);attrs(n,props);n.textContent=text;parent.appendChild(n);return n;
+}
+attrs(map,{viewBox:[0,0,d.width,d.height].join(' ')});
+attrs(el('layer'),{width:d.width,height:d.height,href:d.layer.png});
+el('bar').style.background='linear-gradient(to right,'+d.layer.colors.join(',')+')';
+for(const id of ['lo','hi','units'])el(id).textContent=d.layer[id];
+const X=d.points.map(p=>p[3]),Y=d.points.map(p=>p[4]);
+const minX=Math.min(...X),maxX=Math.max(...X),minY=Math.min(...Y),maxY=Math.max(...Y);
+const sx=x=>70+325*(x-minX)/(maxX-minX||1),sy=y=>220-188*(y-minY)/(maxY-minY||1);
+for(let i=0;i<4;i++){
+ let x=minX+(maxX-minX)*i/3,y=minY+(maxY-minY)*i/3;
+ add(plot,'line',{x1:60,x2:405,y1:sy(y),y2:sy(y),stroke:'#d6e5e3'});
+ add(plot,'text',{x:sx(x),y:243,'text-anchor':'middle','font-size':12},x.toPrecision(3));
+ add(plot,'text',{x:52,y:sy(y)+4,'text-anchor':'end','font-size':12},y.toPrecision(3));
+}
+add(plot,'text',{x:230,y:272,'text-anchor':'middle'},d.feature);
+add(plot,'text',{x:60,y:17},'Field estimate (Z)');
+pick.add(new Option('Choose…',''));
+const pairs=d.points.map(([id,c,r,x,y],i)=>{
+ pick.add(new Option(id,i));
+ return [[map,c+.5,r+.5,2.4],[plot,sx(x),sy(y),5]].map(([parent,cx,cy,radius])=>{
+  const dot=add(parent,'circle',{cx,cy,r:radius,fill:'#c84e17',stroke:'white','stroke-width':.8});
+  add(dot,'title',{},id);dot.onclick=()=>{pick.value=String(i);select()};return dot;
+ });
+});
+function select(){
+ const i=pick.value===''?-1:Number(pick.value);
+ pairs.forEach((pair,j)=>pair.forEach((dot,k)=>attrs(dot,{r:(k?5:2.4)*(i===j?1.65:1),fill:i===j?'#502799':'#c84e17'})));
+ if(i<0){el('values').textContent='Select a site to check its influence.';el('omit').textContent='';return}
+ const [id,c,r,x,y,pearson,spearman]=d.points[i];
+ el('values').textContent=id+' · '+d.feature+' = '+x.toPrecision(4)+' · Z = '+y.toPrecision(4);
+ el('omit').textContent='Without this point: Pearson r = '+pearson+' · Spearman ρ = '+spearman;
+}
+pick.onchange=select;select();
+</script></html>

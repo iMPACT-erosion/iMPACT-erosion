@@ -37,6 +37,11 @@ def explore_cells(site, K, LS, A, R, C, P, cell_ha):
     cells = {int(i): [float(x.flat[i]) for x in (K, LS, A)] for i in np.flatnonzero(valid)}
     data = dict(site=site, width=A.shape[1], height=A.shape[0], cells=cells,
                 layers=layers, R=R, C=C, P=P, ha=cell_ha)
+    show_explorer(data)
+
+
+def show_explorer(data):
+    """Render a self-contained map with linked cell and reference selectors."""
     template = Path(__file__).with_name("rusle_cell_explorer.html").read_text(encoding="utf-8")
     payload = json.dumps(data, allow_nan=False, separators=(",", ":")).replace("<", r"\u003c")
     page = template.replace("__RUSLE_DATA__", payload)

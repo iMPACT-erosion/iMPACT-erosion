@@ -71,56 +71,35 @@ def plan_curvature(dem, dem_resol=5):
     return plan_curvature
 
 
+def slope_terms(slope):
+    """Return RUSLE steepness and length exponent for a rise/run gradient."""
+    slope = np.asarray(slope, dtype=float)
+    if np.any(slope < 0):
+        raise ValueError("Slope must be a non-negative rise/run ratio.")
+    sine = np.sin(np.arctan(slope))
+    S = np.where(slope < .09, 10.8 * sine + .03, 16.8 * sine - .50)
+    beta = (sine / .0896) / (.56 + 3 * sine**.8)
+    return S, beta / (1 + beta)
+
+
 def ls_factor(slope, flow_acc, cell_size):
+    """Incremental L, S and LS for square cells with one-cell contour width.
+
+    Accumulation includes the current cell. Fractional counts are allowed.
+    Missing terrain or accumulation propagates to all three outputs.
     """
-    Calculates the L (slope length), S (slope steepness), and LS (combined) factors
-    from slope and flow accumulation rasters.
-
-    Parameters:
-    -----------
-    slope : 2D array-like
-        Slope raster values, expressed as rise/run (not degrees).
-    flow_acc : 2D array-like
-        Flow accumulation (number of upslope contributing cells).
-
-    Returns:
-    --------
-    L : 2D array-like
-        Slope length factor
-    S : 2D array-like
-        Slope steepness factor
-    LS : 2D array-like
-        Combined LS factor
-    """
-
-    # --- S Factor (Slope Steepness) ---
-    # Convert slope to percentage
-    slope_percent = slope * 100
-
-    # Convert slope to radians for trigonometric calculations
-    slope_radians = np.arctan(slope)  # slope = rise/run, arctan gives angle in radians
-
-    # Apply Foster et al. (1981) equations for S factor
-    S = np.where(
-        slope_percent < 9,
-        10.8 * np.sin(slope_radians) + 0.03,
-        16.8 * np.sin(slope_radians) - 0.50)
-
-    # --- L Factor (Slope Length) ---
-    # Calculate slope-dependent coefficient beta
-    beta = (np.sin(slope_radians) / 0.0896) / (0.56 + 3 * (np.sin(slope_radians))**0.8)
-
-    # Calculate m exponent depending on slope steepness
-    m = beta / (beta + 1)
-
-    # Calculate L factor from flow accumulation
-    # 22.13 m is the standard RUSLE unit plot length
-    L = (flow_acc*cell_size**2 / 22.13) ** m
-
-    # --- LS Factor ---
-    LS = L * S  # Multiply L and S factors
-
-    return L, S, LS
+    if not np.isfinite(cell_size) or cell_size <= 0:
+        raise ValueError("Use a positive cell size in metres.")
+    slope, count = np.broadcast_arrays(np.asarray(slope, float), np.asarray(flow_acc, float))
+    if np.any(count < 1):
+        raise ValueError("Accumulation must include the current cell.")
+    valid = np.isfinite(slope) & np.isfinite(count)
+    S, m = slope_terms(slope)
+    outlet = count * cell_size
+    inlet = (count - 1) * cell_size
+    L = (outlet**(1+m) - inlet**(1+m)) / (cell_size * 22.13**m)
+    L, S = np.where(valid, L, np.nan), np.where(valid, S, np.nan)
+    return L, S, L * S
 
 
 def calculate_aspect(dem, cell_size):

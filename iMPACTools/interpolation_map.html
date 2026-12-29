@@ -1,0 +1,81 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<style>
+body{font:14px/1.5 system-ui;color:#183748;background:white;margin:0}
+main{border:1px solid #bfdad4;padding:12px;border-radius:12px;max-width:950px}
+button{color:#11554e;background:white;border:1px solid #96bfb9;border-radius:6px;padding:7px;cursor:pointer}
+button[aria-pressed=true]{color:white;background:#11675d}
+section{display:grid;grid-template-columns:60% 1fr;gap:12px;margin-top:12px}
+aside{background:#edf6f4;border-radius:10px;padding:10px}
+svg{width:100%;height:auto;max-height:300px;cursor:crosshair}
+#bar{height:10px}#scale{display:flex;justify-content:space-between}
+p{margin:7px 0}#saved{color:#713085}
+@media(max-width:600px){section{display:block}svg{max-height:195px}}
+</style>
+<main><nav>
+<button data-key="mean">Mean estimate</button>
+<button data-key="total_sd">Total SD</button>
+<button data-key="power_sd">Power SD</button>
+<button data-key="sample_sd">Sample SD</button>
+<label><input type="checkbox" checked id="dots"> Samples</label>
+</nav><section><div>
+<svg id="map" xmlns="http://www.w3.org/2000/svg"><image id="layer" style="image-rendering:pixelated"/>
+<g id="samples"></g><rect id="square" fill="none" stroke="#812884" visibility="hidden"/>
+<circle id="ring" stroke="#0034ac" fill="none" visibility="hidden"/></svg>
+<div id="bar"></div><div id="scale"><span id="lo"></span><b id="units"></b><span id="hi"></span></div>
+</div><aside><b id="name">Select a coloured cell</b>
+<p id="values">Compare a sample location with a gap between points.</p>
+<button id="keep" disabled>Keep for comparison</button> <button id="clear">Clear</button>
+<p id="saved"></p></aside></section>
+<p id="hint">Dots show all original samples. White areas are outside the catchment.</p></main>
+<script>
+const d=__DATA__, el=id=>document.getElementById(id), map=el('map');
+function attrs(node,values){for(const [k,v] of Object.entries(values))node.setAttribute(k,v)}
+attrs(map,{viewBox:[0,0,d.w,d.h].join(' ')});
+attrs(el('layer'),{width:d.w,height:d.h});
+for(const [r,c] of d.points){
+ const point=document.createElementNS(map.namespaceURI,'circle');
+ attrs(point,{cy:r+.5,cx:c+.5,r:1.55,fill:'#143241',stroke:'white','stroke-width':.45});
+ el('samples').appendChild(point);
+}
+el('dots').onchange=()=>el('samples').style.display=el('dots').checked?'':'none';
+const buttons=document.querySelectorAll('[data-key]');
+function layer(key){
+ const m=d.maps[key];attrs(el('layer'),{href:m.png});
+ for(const id of ['lo','hi','units'])el(id).textContent=m[id];
+ el('bar').style.background='linear-gradient(to right,'+m.colors.join(',')+')';
+ for(const b of buttons)attrs(b,{'aria-pressed':String(b.dataset.key===key)});
+}
+for(const b of buttons)b.onclick=()=>layer(b.dataset.key);
+layer('total_sd');
+let current=null,saved=null;
+function pos(i){return [i%d.w+.5,Math.floor(i/d.w)+.5]}
+const fmt=x=>x.toFixed(d.digits);
+function show(){
+ const [x,y]=pos(current),[mean,total,power,sample,dist]=d.cells[current];
+ attrs(el('ring'),{cx:x,cy:y,r:4,visibility:'visible'});
+ el('name').textContent='Blue ring · row '+(y-.5)+', column '+(x-.5);
+ el('values').textContent='Mean '+fmt(mean)+' · Total SD '+fmt(total)+' · Power SD '+fmt(power)+' · Sample SD '+fmt(sample)+' · Nearest sample '+dist.toFixed(1)+' m';
+ el('keep').disabled=false;
+ if(saved!==null){
+  const [sx,sy]=pos(saved),base=d.cells[saved][1];
+  attrs(el('square'),{x:sx-6,y:sy-6,width:12,height:12,visibility:'visible'});
+  el('saved').textContent='Purple square · Total SD '+fmt(base)+'. Blue minus purple: '+fmt(total-base);
+ }
+}
+map.onclick=e=>{
+ const p=map.createSVGPoint();p.x=e.clientX;p.y=e.clientY;
+ const q=p.matrixTransform(map.getScreenCTM().inverse());
+ const i=Math.floor(q.y)*d.w+Math.floor(q.x);
+ if(q.x<0||q.x>=d.w||q.y<0||q.y>=d.h||!(i in d.cells)){
+  el('hint').textContent='Choose a coloured cell inside the catchment.';return;
+ }
+ el('hint').textContent='Distance is measured between grid cells. Switch layers to inspect the same location.';
+ current=i;show();
+};
+el('keep').onclick=()=>{saved=current;show()};
+el('clear').onclick=()=>{
+ current=saved=null;el('keep').disabled=true;
+ for(const id of ['square','ring'])attrs(el(id),{visibility:'hidden'});
+ el('name').textContent='Select a coloured cell';el('values').textContent=el('saved').textContent='';
+};
+</script></html>

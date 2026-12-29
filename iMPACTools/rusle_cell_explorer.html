@@ -76,8 +76,20 @@ function showLayer(key){
   for(const id of ['lo','hi','units'])el(id).textContent=layer[id];
   for(const b of document.querySelectorAll('[data-layer]'))b.setAttribute('aria-pressed',String(b.dataset.layer===key));
 }
+const terrain=data.mode==='terrain';
+if(terrain){
+  const nav=document.querySelector('nav');
+  nav.querySelectorAll('button').forEach(b=>b.remove());
+  for(const key of Object.keys(layers)){
+    const b=document.createElement('button');
+    b.dataset.layer=key;b.textContent=key;nav.appendChild(b);
+  }
+  el('cut').hidden=true;
+  document.querySelector('label[for="cut"]').hidden=true;
+  el('info').textContent='Find a steep cell. Can a gentler slope have a larger LS?';
+}
 for(const b of document.querySelectorAll('[data-layer]'))b.onclick=()=>showLayer(b.dataset.layer);
-showLayer('K');
+showLayer(terrain?'Slope':'K');
 function coords(index){return [Math.floor(index/width),index%width]}
 function render(){
   const cut=Number(el('cut').value);
@@ -91,17 +103,25 @@ function render(){
   const mark=el('mark');
   mark.setAttribute('cx',c+.5);mark.setAttribute('cy',r+.5);mark.setAttribute('r',radius);
   el('title').textContent='Blue ring · row '+r+', column '+c;
+  if(terrain){
+    const [grade,n,total,l,s,other]=cells[current];
+    el('info').textContent='Slope '+grade.toFixed(1)+'% · '+n.toFixed(2)+' cells · '+(n*ha).toFixed(4)+' ha';
+    el('value').textContent='LS = '+total.toFixed(2);
+    el('trial').textContent='L = '+l.toFixed(2)+' · S = '+s.toFixed(2)+' · Alternative routing LS = '+other.toFixed(2);
+  }else{
   el('info').textContent='R × K × LS × C × P = '+R+' × '+k.toFixed(5)+' × '+ls.toFixed(2)+' × '+C+' × '+P;
   el('value').textContent=a.toFixed(2)+' t/ha/yr';
   const after=a*(1-cut/100);
   el('trial').textContent='New rate: '+after.toFixed(2)+' t/ha/yr. This cell saves '+((a-after)*ha*1000).toFixed(1)+' kg/yr.';
+  }
   if(saved!==null){
     const [sr,sc]=coords(saved), original=cells[saved][2];
     const box=el('reference');
     box.setAttribute('x',sc+.5-radius*1.35);box.setAttribute('y',sr+.5-radius*1.35);
     box.setAttribute('width',radius*2.7);box.setAttribute('height',radius*2.7);
-    el('saved').textContent='Orange square ('+sr+', '+sc+'): '+original.toFixed(2)+' t/ha/yr. '+
-      (current===saved?'Pick another cell.':'Blue minus orange: '+(a-original).toFixed(2)+' t/ha/yr.');
+    const unit=terrain?' LS':' t/ha/yr';
+    el('saved').textContent='Orange square ('+sr+', '+sc+'): '+original.toFixed(2)+unit+'. '+
+      (current===saved?'Pick another cell.':'Blue minus orange: '+(a-original).toFixed(2)+unit+'.');
   }
 }
 function selectCell(r,c){

@@ -4,11 +4,14 @@ channels:
   - conda-forge
   - defaults
 dependencies:
-  - python=3.7
-  - numpy
-  - matplotlib
+  - python=3.10
+  - numpy=1.26
+  - matplotlib=3.8
+  - ipykernel
+  - jupyterlab
+  - xlrd
   - ipywidgets
-  - pandas
+  - pandas=2.2
   - rasterio
   - plotly
   - numba

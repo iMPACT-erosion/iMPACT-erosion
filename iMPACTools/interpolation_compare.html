@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<style>
+body{font:14px/1.45 system-ui;color:#17384a;background:white;margin:0}
+main{border:1px solid #cadeda;border-radius:12px;padding:12px;max-width:980px}
+section{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center}
+svg{display:block;width:100%;max-height:254px;cursor:crosshair;background:#f5f8f7}
+#bar{height:9px}#scale{display:flex;justify-content:space-between;font-size:12px}
+p{margin:6px 0}select,button{font:inherit;padding:4px;color:#114c47;background:white;border:1px solid #aacdc3;border-radius:5px}
+aside{background:#edf6f4;padding:8px}#numbers{font-weight:bold}
+</style>
+<main><label><input id="dots" type="checkbox" checked> Samples</label> · Click either map to inspect the same location.
+<section><div><select id="left" aria-label="Left method"></select><svg id="a" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<div><select id="right" aria-label="Right method"></select><svg id="b" xmlns="http://www.w3.org/2000/svg"></svg></div></section>
+<div id="bar"></div><div id="scale"><span id="lo"></span><b>Shared Z scale</b><span id="hi"></span></div>
+<aside><p id="where">Try the edge of the orchard. A blank cell inside the orchard can still be selected.</p>
+<p id="numbers"></p><button id="clear">Clear selection</button></aside></main>
+<script>
+const d=__DATA__, el=id=>document.getElementById(id), names=Object.keys(d.layers);
+let current=null;
+function attrs(node,values){for(const [k,v] of Object.entries(values))node.setAttribute(k,v)}
+function add(parent,type,props){const n=document.createElementNS(parent.namespaceURI,type);attrs(n,props);parent.appendChild(n);return n}
+const sides=['a','b'].map((id,i)=>{
+ const map=el(id), menu=el(i?'right':'left');
+ attrs(map,{viewBox:[0,0,d.w,d.h].join(' ')});
+ const image=add(map,'image',{width:d.w,height:d.h,style:'image-rendering:pixelated'});
+ const dots=add(map,'g',{});
+ for(const [x,y] of d.points)add(dots,'circle',{cx:x+.5,cy:y+.5,r:1.75,fill:'#b53b14',stroke:'white','stroke-width':.55});
+ const ring=add(map,'circle',{r:5,fill:'none',stroke:'#c11384','stroke-width':1.5,visibility:'hidden'});
+ for(const key of names)menu.add(new Option(key,key));
+ menu.value=i?'Linear':'IDW';
+ menu.onchange=()=>attrs(image,{href:d.layers[menu.value].png});menu.onchange();
+ map.onclick=e=>{
+  const p=map.createSVGPoint();p.x=e.clientX;p.y=e.clientY;
+  const q=p.matrixTransform(map.getScreenCTM().inverse());
+  const x=Math.floor(q.x),y=Math.floor(q.y),index=y*d.w+x;
+  if(x<0||y<0||x>=d.w||y>=d.h||!(index in d.cells)){clearPoint('Outside the catchment. Try another location.');return}
+  current=index;
+  for(const side of sides)attrs(side.ring,{cx:x+.5,cy:y+.5,visibility:'visible'});
+  const [dist,inside,...values]=d.cells[index];
+  el('where').textContent='Row '+y+', column '+x+' · Nearest sample '+dist.toFixed(1)+' m · '+(inside?'Inside sample hull':'Outside sample hull');
+  el('numbers').textContent=names.map((key,j)=>key+' '+(values[j]===null?'—':values[j].toPrecision(5))).join('   |   ');
+ };
+ return {ring,dots};
+});
+function clearPoint(message){
+ current=null;for(const s of sides)attrs(s.ring,{visibility:'hidden'});
+ el('where').textContent=message;el('numbers').textContent='';
+}
+el('clear').onclick=()=>clearPoint('Select a new location.');
+el('dots').onchange=()=>{for(const s of sides)s.dots.style.display=el('dots').checked?'':'none'};
+el('bar').style.background='linear-gradient(to right,'+d.layers.IDW.colors.join(',')+')';
+for(const id of ['lo','hi'])el(id).textContent=d.layers.IDW[id];
+</script></html>

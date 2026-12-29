@@ -4,6 +4,40 @@ contact: apenuela@uco.es
 """
 
 import numpy as np  # Import numpy for array operations if using numpy functions
+import pandas as pd
+from scipy.stats import gamma
+
+def fill_rainfall_data(raw_rain_data):
+    """
+    Fill missing values in rainfall data using a monthly Gamma distribution model.
+
+    Parameters:
+    - raw_rain_data: pandas DataFrame with a DatetimeIndex and a 'rain' column
+
+    Returns:
+    - filled_rain_data: pandas DataFrame with missing 'rain' entries filled by synthetic values
+    """
+    # Prepare arrays for Gamma parameters for each month
+    fit_alpha_rain, fit_loc_rain, fit_beta_rain = np.zeros([12,]), np.zeros([12,]), np.zeros([12,])
+    # Remove NaNs for fitting
+    fit_rain_data = pd.DataFrame.copy(raw_rain_data)
+    fit_rain_data.dropna(subset=["rain"], inplace=True)
+    # Fit Gamma distribution to each month
+    for m in np.arange(12):
+        month_rain = fit_rain_data[fit_rain_data.index.month == m + 1]["rain"]
+        fit_alpha_rain[m], fit_loc_rain[m], fit_beta_rain[m] = gamma.fit(month_rain)
+    # Generate synthetic rain data for all rows
+    syn_rain_data = pd.DataFrame.copy(raw_rain_data)
+    for i in np.arange(raw_rain_data.shape[0]):
+        m = raw_rain_data.index[i].month
+        syn_rain_data.iloc[i, syn_rain_data.columns.get_loc("rain")] = gamma.rvs(
+            fit_alpha_rain[m-1], fit_loc_rain[m-1], fit_beta_rain[m-1]
+        )
+    # Fill missing values in rain data with synthetic values
+    filled_rain_data = pd.DataFrame.copy(raw_rain_data)
+    nan_mask = raw_rain_data['rain'].isna()
+    filled_rain_data.loc[nan_mask, 'rain'] = syn_rain_data.loc[nan_mask, 'rain']
+    return filled_rain_data
 
 def net_rainfall(PI, rain, num_rain_days=None):
     """
@@ -18,33 +52,40 @@ def net_rainfall(PI, rain, num_rain_days=None):
     - total_rain: float, total net rainfall after losses
     - mean_daily_rain: float, average daily net rainfall over the rainy days
     """
-
     # Case 1: If rain is a single numeric value and the number of rain days is provided
     if isinstance(rain, (int, float)) and num_rain_days:
         rain_net = rain * (1 - PI)  # Apply the loss percentage to the rainfall
         total_rain = rain_net  # Total rain is just the net rain since it's a single value
         print(rain_net, total_rain, num_rain_days)  # Print intermediate values (can be removed)
         mean_daily_rain = total_rain / num_rain_days  # Calculate the mean daily rain
-
     # Case 2: If rain is a list, tuple, or numpy array
     elif isinstance(rain, (list, tuple, np.ndarray)):
         rain_net = np.array(rain) * (1 - PI)  # Apply the loss percentage to the rainfall
         num_rain_days = np.sum(rain_net > 1)  # Count days with significant rainfall (net > 1)
         total_rain = np.sum(rain_net)  # Sum of all net rainfall values
         mean_daily_rain = total_rain / num_rain_days  # Calculate mean daily rain
-
     else:
         raise ValueError("Unsupported type for 'rain'. Must be either int, float (and provide a value for num_rain_days), or list, tuple, numpy array.")
-
     return total_rain, mean_daily_rain
 
 def rainfall_energy(total_rain, canopy_cover, rain_intensity, plant_height):
+    """
+    Estimate rainfall kinetic energy considering canopy cover and rain intensity.
 
+    Parameters:
+    - total_rain: float, total rainfall (mm)
+    - canopy_cover: float, fraction of ground covered by canopy (0-1)
+    - rain_intensity: float, rainfall intensity (mm/h)
+    - plant_height: float, plant height (m)
+
+    Returns:
+    - rain_energy: float, total rainfall kinetic energy (unit depends on equation scaling)
+    """
     # Direct throughfall
     DT = total_rain*(1 - canopy_cover)
     DT_energy = DT*(11.9+8.73*np.log10(rain_intensity))
     
-    # Lead drainage
+    # Leaf drainage
     LD = total_rain*canopy_cover
     LD_energy = LD*(15.8 * plant_height - 5.87)
     
@@ -52,28 +93,8 @@ def rainfall_energy(total_rain, canopy_cover, rain_intensity, plant_height):
     
     return rain_energy
       
-# --- EI30 calculation function ---
-def calculate_ei30(event_group):
-    total_rain = event_group['rain'].sum()
-    max_15 = event_group['rain'].rolling(3, min_periods=1).sum().max()
-    max_30 = event_group['rain'].rolling(6, min_periods=1).sum().max()
-    
-    # Check erosive event criteria
-    if (total_rain < 12.7) and not ((max_15 >= 6.35) or (max_30 >= 12.7)):
-        return 0.0
-    
-    # Intensities
-    I10 = event_group['rain'] / (10/60)  # mm/h
-    ir = I10  # interval intensity
-    
-    # Unit rainfall energy (MJ/ha/mm)
-    er = 0.29 * (1 - 0.72 * np.exp(-0.05 * ir))
-    vr = event_group['rain']  # mm per interval
-    
-    # Total event energy
-    E = (er * vr).sum()
-    
-    # Max 30-min intensity (sum of 3 consecutive 10-min intensities)
-    I30 = I10.rolling(3, min_periods=1).sum().max()
-    
-    return E * I30 if pd.notnull(I30) else 0.0
+
+def calculate_ei30(event_group, minutes=10):
+    """EI30 for one complete storm, given rainfall depths in mm per interval."""
+    from .erosivity import storm
+    return storm(event_group["rain"], minutes)["EI30"]

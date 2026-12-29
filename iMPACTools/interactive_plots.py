@@ -187,3 +187,27 @@ def plot_interactive_CP(land_use, canopy_cover, ground_residue, support_practice
 
     plt.tight_layout(rect=[0, 0.05, 1, 1]) # Adjust layout to make space for fig.text
     plt.show()
+
+def interactive_sampling(num_classes=3, num_samples=30):
+    """
+    Function to perform stratified sampling and display the results interactively.
+    - num_classes: Number of classes for stratification.
+    - num_samples: Number of sampling points to select.
+    """
+
+    # Perform stratified sampling and get total samples, selected coordinates, and their row/column indices
+    # This function also plots histograms with stratification bins
+    total_samples, selected_coords, selected_cols, selected_rows = stratified_sampling(
+        raster_dict, transform, num_classes, num_samples)
+
+    # Plot the DEM and mark the sampling locations on the map
+    plt.figure(figsize=(8, 5))
+    plt.imshow(dem, cmap="terrain", alpha=0.5) # Display the DEM
+    plt.scatter(selected_cols, selected_rows, color="red", s=10, label="Sampling Points") # Plot sampling points
+    plt.legend()
+    plt.title(f"Stratified Sampling Locations (Classes = {num_classes}, Samples = {total_samples})")
+    plt.show()
+
+    # Convert selected coordinates to a DataFrame and save to CSV
+    df_samples = pd.DataFrame(selected_coords, columns=["X", "Y"])
+    df_samples.to_excel(f'Case_studies/{case_study.value}/sampling/optimal_sampling_points.xlsx', index=False)

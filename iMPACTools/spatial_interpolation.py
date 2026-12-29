@@ -105,110 +105,62 @@ def exponential_variogram(h, sill, range_):
     return sill * (1 - np.exp(-h / range_))
 
 # Kriging interpolation
-def ordinary_kriging(points, values, xi, variogram_model, sill=1, range_=0.0, num_bins=20):
+def ordinary_kriging(points, values, xi, variogram_model, sill=1, range_=0.0, num_bins=20,
+                     plot=True):
+    """Ordinary kriging with zero nugget. Set range_=0 to fit both parameters.
+
+    Distances and range use the units of points. The last row/column of the
+    augmented variogram system enforces unit-sum weights. Solve the transposed
+    system once for the responses instead of allocating weights per grid cell.
     """
-    Ordinary Kriging interpolation using a given variogram model.
-
-    Parameters:
-        points : (n, 2) array
-            Coordinates of known data points.
-        values : (n,) array
-            Values at known data points.
-        xi : tuple of 2D arrays (grid_x, grid_y)
-            Grid coordinates for prediction.
-        variogram_model : callable
-            Variogram model function (e.g. exponential_variogram).
-        sill : float
-            Sill value for variogram. In ordinary kriging this parameter has no influence
-        range_ : float
-            Range value for variogram (optional, set to 0.0 to auto-fit).
-        num_bins : int
-            Number of bins for the experimental variogram.
-
-    Returns:
-        zi : 2D array
-            Interpolated values on the grid.
-        sill : float
-            Fitted or provided sill value.
-        range_ : float
-            Fitted or provided range value.
-    """
-
-    # Convert inputs to NumPy arrays for safety
-    points = np.asarray(points)
-    values = np.asarray(values)
-
-    # Unpack the grid coordinates
-    grid_x, grid_y = xi
-
-    # Flatten the grid to a list of (x, y) coordinates for interpolation
-    xi_flat = np.column_stack((grid_x.ravel(), grid_y.ravel()))
-
-    # STEP 1: Compute pairwise distances between known data points
+    points = np.asarray(points, dtype=float)
+    values = np.asarray(values, dtype=float).reshape(-1)
+    if len(points) != len(values) or len(points) < 2 or not np.isfinite(values).all():
+        raise ValueError("Provide at least two finite measurements paired with coordinates.")
     dists = pdist(points)
-
-    # Compute empirical semivariances between all pairs of values
-    semivariance = pdist(values.reshape(-1, 1), metric='sqeuclidean') / 2
-
-    # STEP 2: Bin distances to build the experimental variogram
-    bin_edges = np.linspace(0, np.max(dists), num_bins + 1)         # Define bin edges
-    bin_centers = 0.5 * (bin_edges[:-1] + bin_edges[1:])            # Compute bin centers
-    bin_indices = np.digitize(dists, bin_edges)                     # Assign each distance to a bin
-
-    # STEP 3: Calculate average semivariance per bin (experimental variogram)
-    experimental = np.array([
-        np.mean(semivariance[bin_indices == i]) if np.any(bin_indices == i) else np.nan
-        for i in range(1, num_bins + 1)
-    ])
-
-    # STEP 4: Fit the variogram model if sill or range are not provided
-    if range_ == 0.0:
-        # Objective function: minimize squared error between model and experimental points
-        def objective(params):
-            sill, range_ = params
-            model = variogram_model(bin_centers, sill, range_)
-            return np.nanmean((model - experimental)**2)
-
-        # Initial guesses and bounds for optimization
-        d0 = 50   # Initial guess for range
-        v0 = 100  # Initial guess for sill
-        res = minimize(objective, [d0, v0], bounds=[(1e-6, None), (1e-6, None)])
-        range_, sill = res.x  # Extract optimized values
-        model = variogram_model(bin_centers, sill, range_)  # Fitted model
-    else:
-        # Use provided sill and range
-        model = variogram_model(bin_centers, sill, range_)
-
-    # STEP 5: Plot experimental vs fitted variogram
-    plt.figure(figsize=(8, 5))
-    plt.plot(bin_centers, model, label='Fitted model', color='black')
-    plt.scatter(bin_centers, experimental, color='red', label='Experimental')
-    plt.xlabel('Distance')
-    plt.ylabel('Semivariance')
-    plt.title('Experimental vs. Fitted Variogram')
-    plt.legend()
-    plt.grid(True)
-    plt.tight_layout()
-    plt.show()
-
-    # STEP 6: Build the kriging system (matrix of semivariances between known points)
-    d_matrix = squareform(dists)  # Convert to square distance matrix
-    K = variogram_model(d_matrix, sill, range_)  # Apply variogram to compute matrix
-
-    # Add small noise to diagonal to avoid numerical issues (regularization)
-    K += 1e-10 * np.eye(len(points))
-
-    # Invert kriging matrix
-    K_inv = np.linalg.inv(K)
-
-    # STEP 7: Compute variogram between grid points and known points
-    d_pred = cdist(xi_flat, points)  # Distances from grid points to known points
-    k_vectors = variogram_model(d_pred, sill, range_)  # Apply variogram
-
-    # STEP 8: Compute predicted values using kriging weights
-    z_pred = np.dot(k_vectors, np.dot(K_inv, values))
-
-    # STEP 9: Reshape predictions to the original grid shape
-    zi = z_pred.reshape(grid_x.shape)
-
-    return zi, sill, range_
+    if not np.isfinite(dists).all() or dists.min() <= 0:
+        raise ValueError("Provide distinct finite coordinates.")
+    if range_ < 0 or num_bins < 1:
+        raise ValueError("Use a nonnegative range and a positive bin count.")
+    distance = squareform(dists)
+    semi = pdist(values[:, None], metric="sqeuclidean") / 2
+    edges = np.linspace(0, dists.max(), num_bins + 1)
+    bins = np.minimum(np.searchsorted(edges, dists, side="right") - 1, num_bins - 1)
+    centres = (edges[:-1] + edges[1:]) / 2
+    counts = np.bincount(bins, minlength=num_bins)
+    present = counts > 0
+    empirical = np.bincount(bins, weights=semi, minlength=num_bins)[present] / counts[present]
+    if range_ == 0:
+        # Fit in dimensionless units to handle both small K values and elevation.
+        scale = np.var(values)
+        if scale == 0:
+            sill, range_ = 0., dists.max()
+        else:
+            def objective(params):
+                fitted = variogram_model(centres[present] / dists.max(), *params)
+                return np.mean((fitted - empirical / scale)**2)
+            result = minimize(objective, [1., .35], bounds=[(1e-8, None), (.01, 3.)])
+            if not result.success:
+                raise ValueError("Variogram fit failed. Try a manual range.")
+            sill, range_ = result.x * [scale, dists.max()]
+    if sill <= 0 and np.ptp(values) > 0:
+        raise ValueError("Use a positive sill for nonconstant observations.")
+    if plot:
+        h = np.linspace(0, dists.max(), 200)
+        fig, ax = plt.subplots(figsize=(7, 3), constrained_layout=True)
+        ax.scatter(centres[present], empirical, color="#c65c21", label="Observed pairs by bin")
+        ax.plot(h, variogram_model(h, sill, range_), color="#116c65", label="Model")
+        ax.set(xlabel="Distance (coordinate units)", ylabel="Semivariance")
+        ax.legend()
+        plt.show()
+    # With no nugget, scaling all semivariances by the sill cancels out.
+    system = np.ones((len(values)+1, len(values)+1))
+    system[:-1, :-1] = variogram_model(distance, 1., range_)
+    system[-1, -1] = 0
+    mean = values.mean()
+    coef = np.linalg.lstsq(system.T, np.r_[values - mean, 0.], rcond=1e-12)[0]
+    gx, gy = xi
+    query = np.column_stack((gx.ravel(), gy.ravel()))
+    gamma = variogram_model(cdist(query, points), 1., range_)
+    prediction = mean + coef[-1] + gamma @ coef[:-1]
+    return prediction.reshape(gx.shape), sill, range_
