@@ -1,0 +1,4 @@
+# Dependencies for the optional no-code Streamlit companion app.
+# Install inside the existing iMPACT-erosion environment:
+#   pip install -r requirements-streamlit.txt
+-r app/requirements.txt
