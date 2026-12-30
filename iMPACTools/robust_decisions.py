@@ -43,12 +43,14 @@ def rebuild(data):
 
 
 def load(root,folder):
+    data, seed = None, 42
     folder_name = folder.name if folder else 'Explore 9 default'
     if folder is not None and folder.name.startswith('Montefrio_Seasonal_'):
         meta = pd.read_csv(folder/'settings.csv')
         if len(meta)!=1:
             raise ValueError('Select one Explore 9 run.')
         source = str(meta.source.iloc[0])
+        seed = int(meta.seed.iloc[0])
         plans = pd.read_csv(folder/'plans.csv',index_col='Plan').loc[PLANS]
         inputs = pd.read_csv(folder/'inputs.csv',index_col='draw').loc[:,lab.FACTORS]
         raw = pd.read_csv(folder/'losses.csv',index_col=['plan','draw'])
@@ -85,6 +87,7 @@ def load(root,folder):
             note = 'Verified against '+source
     inputs.index.name = losses.index.name = 'draw'
     return SimpleNamespace(inputs=inputs,losses=losses,plans=plans,source=folder_name,origin=source,
+                           spatial=data, seed=seed, folder=folder,
                            note=note,cover=cover,strip=strip,budget=budget)
 
 
@@ -129,7 +132,7 @@ def studio(data,assess):
     return opts
 
 
-def export(root,data,settings,report,losses,regret,cost,stress,monitoring):
+def export(root,data,settings,report,losses,regret,cost,stress,monitoring,process=None):
     statement = w.Textarea(description='Advice',placeholder='Give your recommendation and one monitoring priority.',
                            layout=w.Layout(width='95%',height='95px'))
     button = w.Button(description='Save decision',icon='save')
@@ -148,6 +151,9 @@ def export(root,data,settings,report,losses,regret,cost,stress,monitoring):
         data.inputs.loc[losses.index].to_csv(path/'inputs.csv')
         stress.to_csv(path/'stress.csv',index=False)
         monitoring.to_csv(path/'monitoring.csv',index=False)
+        if process is not None:
+            from . import robust_processes
+            robust_processes.save(path, process)
         (path/'advice.txt').write_text(statement.value,encoding='utf8')
         print('Saved in',path)
     button.on_click(save)

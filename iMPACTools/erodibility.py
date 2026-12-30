@@ -137,19 +137,78 @@ def compare_samples(table, audit):
     return left,right
 
 
+def epic_k(sand, silt, clay, oc):
+    """EPIC erodibility in SI units. All inputs are percentages by mass."""
+    sand, silt, clay, oc = np.broadcast_arrays(*[
+        np.asarray(v, dtype=float) for v in (sand, silt, clay, oc)])
+    if (any(not np.isfinite(v).all() or (v < 0).any() or (v > 100).any()
+            for v in (sand, silt, clay, oc)) or np.any(silt + clay == 0)
+            or np.any(abs(sand + silt + clay - 100) > 1)):
+        raise ValueError('Check texture percentages and organic carbon before using EPIC.')
+    sn = 1 - sand / 100
+    coarse = .2 + .3 * np.exp(-.0256 * sand * (1 - silt / 100))
+    fines = (silt / (clay + silt))**.3
+    carbon = 1 - .25 * oc / (oc + np.exp(3.72 - 2.95 * oc))
+    sandy = 1 - .7 * sn / (sn + np.exp(-5.51 + 22.9 * sn))
+    return .1317 * coarse * fines * carbon * sandy
+
+
+def ranking_lab(table):
+    """Compare equal-size sample lists. Keep original row order for ties."""
+    size = w.IntSlider(description='Visits', min=1, max=len(table),
+                       value=min(5, len(table)), continuous_update=False)
+    def show(n):
+        codes = np.zeros(len(table), dtype=int)
+        for value, key in [(1, 'K'), (2, 'K_EPIC')]:
+            codes[np.argsort(-table[key].to_numpy(), kind='stable')[:n]] += value
+        fig, (a, b) = plt.subplots(1, 2, figsize=(10, 4.3), layout='constrained')
+        limit = 1.08 * table[['K', 'K_EPIC']].max().max()
+        a.plot([0, limit], [0, limit], '--', color='#788389', lw=1)
+        for code, (label, color) in enumerate([('Neither', '#bac6c7'), ('Nomograph only', '#116b74'),
+                                               ('EPIC only', '#b65020'), ('Both', '#583471')]):
+            rows = table.loc[codes == code]
+            a.scatter(rows.K, rows.K_EPIC, color=color, label=label)
+            b.scatter(rows.X, rows.Y, color=color)
+        for row in table.loc[(codes == 1) | (codes == 2)].itertuples():
+            b.annotate(str(row.ID), (row.X, row.Y), xytext=(4, 3), textcoords='offset points', fontsize=8)
+        a.set(xlim=(0, limit), ylim=(0, limit), xlabel='Nomograph K (SI)', ylabel='EPIC K (SI)',
+              title='Above the line: higher K with EPIC')
+        a.set_aspect('equal')
+        a.legend(fontsize=8, loc='upper left')
+        b.set(xlabel='Easting (m)', ylabel='Northing (m)', title='Which visits change?')
+        b.set_aspect('equal')
+        b.ticklabel_format(useOffset=False, style='plain')
+        b.tick_params(labelsize=8)
+        b.margins(.13)
+        plt.show()
+        plt.close(fig)
+        common = (codes == 3).sum()
+        print(f'Shared visits: {common}/{n} ({common/n:.1%}) | Replace {n-common} visits')
+        for code, name in [(1, 'Nomograph only'), (2, 'EPIC only')]:
+            print(name, list(table.loc[codes == code, 'ID']))
+    display(size, w.interactive_output(show, dict(n=size)))
+    return size
+
+
 def export_samples(root, site, table, audit):
+    choice = w.Dropdown(description='Export K', options=['Nomograph', 'EPIC']
+                        if 'K_EPIC' in table else ['Nomograph'])
     button = w.Button(description='Save K samples', icon='save')
     out = w.Output()
 
     @out.capture(clear_output=True)
     def save(_):
-        folder = Path(root) / 'iMPACT-Start' / 'results' / (site + pd.Timestamp.now().strftime('_K_%Y%m%d_%H%M%S_%f'))
+        model = choice.value
+        folder = Path(root) / 'iMPACT-Start' / 'results' / (site + pd.Timestamp.now().strftime(f'_K_{model}_%Y%m%d_%H%M%S_%f'))
+        saved = table.assign(K_nomograph=table.K, equation=model)
+        if model == 'EPIC':
+            saved['K'] = table.K_EPIC
         folder.mkdir(parents=True)
-        points = table[['ID','X','Y','K']].rename(columns={'K':'Z'})
+        points = saved[['ID','X','Y','K']].rename(columns={'K':'Z'})
         points.to_excel(folder/'K_factor.xlsx', index=False)
-        table.to_csv(folder/'calculation.csv', index=False)
+        saved.to_csv(folder/'calculation.csv', index=False)
         audit.to_csv(folder/'audit.csv', index=False)
         print('Saved in', folder)
     button.on_click(save)
-    display(button,out)
+    display(choice,button,out)
     return button

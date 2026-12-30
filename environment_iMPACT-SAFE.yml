@@ -1,4 +1,6 @@
-name: iMPCAT-SAFE
+# Legacy Python 3.7 environment kept for backward compatibility only.
+# Prefer environment.yml (Python 3.10 + safepython==0.1.1) for current lessons.
+name: iMPACT-SAFE
 channels:
   - anaconda
   - conda-forge

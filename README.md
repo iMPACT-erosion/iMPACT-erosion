@@ -1,26 +1,42 @@
 # iMPACT-erosion
 
-[Browse all 30 notebooks](NOTEBOOKS.md) or [open the interactive lesson guide](https://impact-erosion.github.io/) to launch a practice on Binder.
+[Browse the notebook catalogue](NOTEBOOKS.md) or [open the interactive lesson guide](https://impact-erosion.github.io/) to launch a practice on Binder.
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.13503877.svg)](https://doi.org/10.5281/zenodo.13503877)
 
-iMPACT-erosion is a project that aims to democratise soil erosion modelling by fostering a more educational, playful and exploratory experience. To achieve this goal, the project adopts a learn-by-doing approach, allowing users of varying modeling expertise – from novices to experts – to get familiar with soil erosion modeling concepts and procedures simply by interacting with modelling tools.
+iMPACT-erosion is a project that aims to democratise soil erosion modelling by fostering a more educational, playful and exploratory experience. It adopts a learn-by-doing approach, guiding users of varying expertise — from novices to experts — through hydrological and soil erosion modelling workflows, uncertainty analysis and decision-making under uncertainty.
 
-iMPACT-erosion offers a comprehensive set of interactive Jupyter Notebooks and Python functions that guide users through the entire hydrological + soil erosion modelling process. These resources are organized into three stages: Start, Test and Explore
+The repository currently includes **31 numbered interactive Jupyter Notebooks** organised into three stages, plus reusable Python modules in `iMPACTools/` and two real-world case studies (`Case_studies/Montefrio` and `Case_studies/SantaCruz`).
 
-Important: we have included links to run iMPACT Notebooks on the cloud by using Binder, so that they are accessible by a web browser without requiring any local installation.
+## Structure
 
-**1. iMPACT-Start**
+1. **iMPACT-Start (lessons 1–11)** — Climate gap filling, DEM sink filling, flow accumulation (D8/Dinf), catchment delineation, tillage erosion, RUSLE factors (R, K, LS, C/P), catchment-scale RUSLE modelling with multi-model comparisons, and D8 sediment routing from gross soil loss to net loss and outlet sediment yield.
+2. **iMPACT-Test (lessons 1–10)** — Optimized soil sampling, spatial interpolation and uncertainty, observed erosion diagnostics, erosion history reconstruction, performance evaluation, joint Monte Carlo simulations, SAFE PAWN global sensitivity, calibration/equifinality and spatial validation.
+3. **iMPACT-Explore (lessons 1–10)** — Synthetic catchments, scenario baselines, storm intensity and bias correction, climate and land-use transitions, mitigation under a budget, seasonal sensitivity and robust decisions (maximum regret and target attainment).
+4. **iMPACTools/** — Shared Python modules supporting the interactive notebooks.
 
-The iMPACT-Start is a set of Notebooks explaining and implementing the starting soil erosion modelling tasks: fill sinks of the digital elevation model (DEM), calculate the flow accumulation of the surface water flow, catchment delineation to define the area of study and soil erosion modelling at the catchment scale
+## Local setup
 
-**2. iMPACT-Test**
+Create the project environment using `environment.yml` (Python 3.10, including `safepython==0.1.1`):
 
-The iMPACT-test is a set of Notebooks explaining and implementing the necessary tasks to calibrate and evaluate a soil erosion model.
+```bash
+conda env create -f environment.yml
+conda activate iMPACT-erosion
+jupyter lab
+```
 
-**3. iMPACT-Explore**
+> `environment_iMPACT-SAFE.yml` is a legacy Python 3.7 environment kept for backward compatibility only.
 
-The iMPACT-explore is a set of Notebooks explaining and implementing the necessary tasks to simulate and explore a soil erosion system under different conditions and scenarios, to evaluate the efficiency of mitigation strategies and identify the most influential factors.
+For browser-based access without local installation, see the Binder links on the [interactive lesson guide](https://impact-erosion.github.io/).
 
-### Acknowledgements
-This project is funded by the European Research Executive Agency (REA) under the HORIZON-MSCA-2021-PF-01 grant agreement 101062258
+## Running tests
+
+Unit tests for core invariants in `iMPACTools` (mass conservation, alignment guards, variance decomposition, bounded calibration, equifinality thresholds and decision rules) live in `tests/`:
+
+```bash
+pytest
+```
+
+## Acknowledgements
+
+This project is funded by the European Research Executive Agency (REA) under the HORIZON-MSCA-2021-PF-01 grant agreement 101062258.

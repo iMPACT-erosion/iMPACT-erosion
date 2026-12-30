@@ -40,23 +40,34 @@ def tillage_erosion(dem, slope, curvature, till_depth, BD, a, b, passes, dem_res
     return SL_till
 
 
-def redistribution(dem, dx, k, direction="Both axes"):
-    """Signed t/ha/yr on a square metric grid. k is in t/m/yr."""
+def redistribution(dem, dx, k, direction="Both axes", response="Linear"):
+    """Signed t/ha/yr. Optional teaching law matches linear flux at 10% grade."""
     import numpy as np
 
     z = np.asarray(dem, dtype=float)
     if z.ndim != 2 or not np.isfinite(z).any():
         raise ValueError("Provide a 2D DEM with valid elevations.")
-    if not np.isfinite([dx, k]).all() or dx <= 0 or k < 0:
+    k = np.asarray(k, dtype=float)
+    if (k.shape not in ((), z.shape) or not np.isfinite(dx) or dx <= 0
+            or not np.isfinite(k).all() or (k < 0).any()):
         raise ValueError("Check cell width and transport coefficient.")
     axes = {"Both axes": (0, 1), "East-west": (1,), "North-south": (0,)}
+    if response not in ("Linear", "Quadratic"):
+        raise ValueError("Choose Linear or Quadratic tillage.")
     loss = np.zeros_like(z)
     for axis in axes[direction]:
         h = np.moveaxis(z, axis, 0)
         balance = np.moveaxis(loss, axis, 0)
         # Count each shared face once. Missing neighbours close the boundary.
         slope = (h[:-1] - h[1:]) / dx
-        transfer = np.where(np.isfinite(slope), k * slope * dx, 0.)
+        # A spatial prescription uses one shared flux, limited by the less worked side.
+        edge_k = k
+        if k.ndim:
+            local = np.moveaxis(k, axis, 0)
+            edge_k = np.minimum(local[:-1], local[1:])
+        transfer = np.where(np.isfinite(slope), edge_k * slope * dx, 0.)
+        if response == "Quadratic":
+            transfer *= np.where(np.isfinite(slope), np.abs(slope) / .10, 0.)
         balance[:-1] += transfer
         balance[1:] -= transfer
     return np.where(np.isfinite(z), loss * 10000 / dx**2, np.nan)

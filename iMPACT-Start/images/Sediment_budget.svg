@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="320" viewBox="0 0 1000 320" role="img" aria-labelledby="title">
+<title id="title">Of 100 tonnes per year supplied, 40 deposit on hillslopes, 15 stay in the channel and 45 reach the outlet.</title>
+<rect width="1000" height="320" rx="18" fill="#f7f6ef"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#183c45">
+<text x="35" y="39" font-size="21" font-weight="bold">Where do 100 tonnes of soil go?</text>
+<text x="962" y="39" font-size="15" text-anchor="end">Illustrative annual budget · t/yr</text>
+<path d="M50 142H270" stroke="#b65527" stroke-width="100"/>
+<path d="M270 92H590V152H270Z" fill="#188375"/>
+<path d="M270 172C350 172 295 247 395 247H458" stroke="#cd9151" stroke-width="40" fill="none"/>
+<path d="M590 92H895L930 114.5L895 137H590Z" fill="#215581"/>
+<path d="M590 144.5C680 144.5 625 247 732 247H820" stroke="#937651" stroke-width="15" fill="none"/>
+<g font-size="17" font-weight="bold" text-anchor="middle">
+<text x="160" y="79">Gross source</text><text x="430" y="79">Net from hillslopes</text><text x="760" y="79">Sediment yield</text>
+<g fill="white" font-size="23"><text x="160" y="150">100</text><text x="430" y="130">60</text><text x="760" y="123">45</text></g>
+<text x="418" y="254" fill="#352713">40</text><text x="786" y="227">15</text>
+<text x="396" y="295">Hillslope deposition</text><text x="776" y="295">Channel storage</text>
+</g></g></svg>

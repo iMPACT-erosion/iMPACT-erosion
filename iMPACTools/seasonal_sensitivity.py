@@ -56,6 +56,7 @@ def load(root, folder):
             masks[name] = values==1
     else:
         base,m = prior.load(root,folder)
+        grid, valid = base.grid, base.valid
         A,ha,P,target = base.A,base.ha,base.P,prior.PRACTICES['Contour strips']
         m = m.assign(C_cover=m.C*np.where(np.isin(np.arange(1,13),[3,4,5,6]),1-.9*.75,1.))
         cells,_ = prior.ranked_cells(base,'Highest loss',50,50)
@@ -64,6 +65,7 @@ def load(root, folder):
             masks[name] = np.zeros_like(base.valid)
             n = int(np.floor((1200+1e-9)/(cost*ha)))
             masks[name].flat[cells[:n]] = True
+    calendar = m.copy()
     m = m[['R_trial','C','C_cover']].copy()
     total = np.nansum(A)*ha
     exposure = m.R_trial @ m.C
@@ -85,12 +87,14 @@ def load(root, folder):
         rows.append((name,mask.sum()*ha,A[mask].sum()*ha/total,mass))
     summary = pd.DataFrame(rows,columns=['Plan','ha','share','nominal_t_yr']).set_index('Plan')
     return SimpleNamespace(total=total,months=m,strip_ratio=strip,summary=summary,
+                           calendar=calendar, masks=masks, grid=grid, valid=valid, P=P,
+                           site='Montefrio', folder=folder,
                            source=folder.name if folder else 'Explore 8 default')
 
 
-def scores(X, y, seed, repeats=20):
+def scores(X, y, seed, repeats=20, factors=FACTORS):
     if np.ptp(y)==0:
-        return pd.DataFrame(np.nan,index=FACTORS+['Dummy'],columns=['p05','PAWN','p95'])
+        return pd.DataFrame(np.nan,index=factors+['Dummy'],columns=['p05','PAWN','p95'])
     state = np.random.get_state()
     try:
         np.random.seed(seed)
@@ -98,7 +102,7 @@ def scores(X, y, seed, repeats=20):
     finally:
         np.random.set_state(state)
     bounds = np.percentile(np.column_stack([median,dummy]),[5,50,95],axis=0).T
-    return pd.DataFrame(bounds,index=FACTORS+['Dummy'],columns=['p05','PAWN','p95'])
+    return pd.DataFrame(bounds,index=factors+['Dummy'],columns=['p05','PAWN','p95'])
 
 
 def evaluate(X, runs, seed, plan=None):
@@ -150,7 +154,7 @@ def studio(experiment):
     return opts
 
 
-def export(root,data,settings,X,runs,results,stability,avoided):
+def export(root,data,settings,X,runs,results,stability,avoided,process=None):
     button = w.Button(description='Save analysis',icon='save')
     out = w.Output()
     @out.capture(clear_output=True)
@@ -166,6 +170,9 @@ def export(root,data,settings,X,runs,results,stability,avoided):
         results.to_csv(path/'indices.csv')
         avoided.to_csv(path/'avoided_indices.csv')
         stability.to_csv(path/'stability.csv',index=False)
+        if process is not None:
+            from . import seasonal_processes
+            seasonal_processes.save(path, process)
         print('Saved in',path)
     button.on_click(save)
     display(button,out)

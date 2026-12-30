@@ -15,11 +15,12 @@ Open a lesson in Jupyter with the project environment. Run cells from the top. E
 | [3. Flow accumulation](iMPACT-Start/3.Flow_accumulation.ipynb) | Compare D8 and multiple-flow pathways. | Terrain and routing tables → Start 4 uses the terrain |
 | [4. Catchment delineation](iMPACT-Start/4.Catchment_delineation.ipynb) | Move the outlet and check the contributing area. | Catchment, masks and routing tables |
 | [5. Tillage erosion](iMPACT-Start/5.Tillage_erosion.ipynb) | Balance erosion and deposition on a closed field. | Signed redistribution maps |
-| [6. Rainfall erosivity](iMPACT-Start/6.Rainfall_erosivity.ipynb) | Find the wettest half hour and screen incomplete years. | Annual erosivity from usable years → Start 10 |
-| [7. Soil erodibility](iMPACT-Start/7.Soil_erodibility.ipynb) | Compare samples and examine missing laboratory measurements. | K estimates → Test 2 or Start 10 |
-| [8. Topographic factor](iMPACT-Start/8.Topographic_factor.ipynb) | Test slope length, gradient and routing separately. | LS grid → Start 9 and 10 |
+| [6. Rainfall erosivity](iMPACT-Start/6.Rainfall_erosivity.ipynb) | Find the wettest half hour and compare two energy equations on identical storms and usable years. | Brown–Foster or logarithmic R → Start 10 |
+| [7. Soil erodibility](iMPACT-Start/7.Soil_erodibility.ipynb) | Compare nomograph and EPIC estimates and choose which soils to revisit. | Selected K estimates → Test 2 or Start 10 |
+| [8. Topographic factor](iMPACT-Start/8.Topographic_factor.ipynb) | Test length, routing and two steepness equations separately. | Standard LS → Start 9 and 10, paired LS maps → Start 10 |
 | [9. Cover and support practices](iMPACT-Start/9.Land_Cover_and_Practices_factors.ipynb) | Find the most effective four months of extra cover. | C and P scenario → Start 10 |
-| [10. RUSLE](iMPACT-Start/10.Soil_erosion_modelling_RUSLE.ipynb) | Compare four strategies for a fixed treatment budget. | Loss maps, treated cells and comparison on common terrain |
+| [10. RUSLE](iMPACT-Start/10.Soil_erosion_modelling_RUSLE.ipynb) | Compare four strategies, then test one fixed treatment plan across eight R × K × LS combinations. | Eight loss maps, mean, range, priority counts and treatment footprint |
+| [11. From gross soil loss to sediment yield](iMPACT-Start/11.From_gross_soil_loss_to_sediment_yield.ipynb) | Route sediment down D8 paths, change transport capacity and compare net redistribution with outlet export. | Signed hillslope maps, sediment budget and FRN comparison |
 
 ## iMPACT-Test
 
@@ -31,10 +32,10 @@ Open a lesson in Jupyter with the project environment. Run cells from the top. E
 | [4. Observed soil erosion](iMPACT-Test/4.Understanding_observed_soil_erosion.ipynb) | Check signs, spatial relationships and residual patterns. | Point diagnostics |
 | [5. Soil erosion history](iMPACT-Test/5.Reconstructing_soil_erosion_history.ipynb) | Test an earlier start for conservation practices. | Annual estimates and cumulative scenarios |
 | [6. Model performance](iMPACT-Test/6.Model_performance_evaluation.ipynb) | Compare average error, missed sites and extra visits. | Performance and screening results |
-| [7. Monte Carlo simulations](iMPACT-Test/7.Monte_Carlo_simulations.ipynb) | Estimate exceedance probabilities and simulation error. | Simulated losses and risk map |
-| [8. Global sensitivity](iMPACT-Test/8.Global_sensitivity_analysis.ipynb) | Compare PAWN rankings with a dummy input and several seeds. | Sensitivity estimates from SAFE |
-| [9. Model calibration](iMPACT-Test/9.Model_calibration.ipynb) | Fit C manually and automatically on western sites. | Calibration and split → Test 10 |
-| [10. Validation and predictive uncertainty](iMPACT-Test/10.Model_validation_and_predictive_uncertainty.ipynb) | Test the eastern predictions and spatial folds. | Coverage, interval widths and out-of-fold errors |
+| [7. Monte Carlo simulations](iMPACT-Test/7.Monte_Carlo_simulations.ipynb) | Cross shared parameter draws with eight Start 10 formulations. Separate equation, parameter and interaction effects. | Single-model runs and a JointMC export with paired losses, variance components and exceedance maps |
+| [8. Global sensitivity](iMPACT-Test/8.Global_sensitivity_analysis.ipynb) | Compare SAFE PAWN scores for mean loss and threshold exceedance across eight formulations. | EnsemblePAWN scores, dummy checks and paired equation switches |
+| [9. Model calibration](iMPACT-Test/9.Model_calibration.ipynb) | Fit C manually and automatically, then compare eight western fits and test for equifinality. | Original calibration → Test 10, eight maps and blind predictions → EnsembleCalibration |
+| [10. Validation and predictive uncertainty](iMPACT-Test/10.Model_validation_and_predictive_uncertainty.ipynb) | Check eight frozen fits in the east, compare predictive mixtures and repeat selection inside each spatial fold. | EnsembleValidation scores, coverage, widths, predictive intervals and out-of-fold predictions |
 
 ## iMPACT-Explore
 
@@ -63,6 +64,10 @@ Open a lesson in Jupyter with the project environment. Run cells from the top. E
 ## Comparing results
 
 - Save buttons create separate run folders under the relevant section’s **results** directory. Keep the summary with its maps. A fresh session may have no previous exports.
+- For a structural comparison, save each equation separately in Start 6 or 7. Reopen Start 10, select the two runs in turn and keep all other factors and the comparison area fixed. Changing a uniform positive R rescales loss. Changing the K equation can also move hotspots.
+- The final multimodel lab in Start 10 reads both equations from one paired export per factor. With no paired export it reconstructs the Start 6–8 examples. For SantaCruz the default rainfall is a hypothetical transfer from Montefrío. The separate Ensemble folder records the sources and eight scores.
+- Test 8 can reuse the exact Test 7 JointMC draws, generate paired draws from a Start 10 Ensemble folder or rebuild the teaching example. Its second panel uses the first 1,000 draws by default, or all available if fewer.
+- Test 10 matches the orchard and target source to a Test 9 EnsembleCalibration folder. Select the corresponding target source in the first menu. The fallback rebuilds the eight teaching fits with a 5% western RMSE allowance. Freeze the rule before inspecting the eastern data.
 - Start 1 uses the Montefrio daily records. The other site has subdaily data. In Start 6, the monthly proxy exercise uses Montefrio even when a Córdoba storm series is selected.
 - Changing the outlet in Start 4 does not move measured sample locations. Later lessons retain the supplied catchment boundary so the sample data and layers still match.
 - Compare erosion totals on the same cells. A missing pixel is not a prediction of zero. The signed tillage maps in Start 5 describe a separate process from sheet and rill erosion.

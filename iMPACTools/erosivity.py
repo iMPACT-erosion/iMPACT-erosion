@@ -138,17 +138,81 @@ def annual_plot(table):
     plt.close(fig)
 
 
+def log_energy(intensity):
+    """USLE metric energy per mm. Dry intervals contribute zero energy."""
+    i = np.asarray(intensity, dtype=float)
+    if not np.isfinite(i).all() or (i < 0).any():
+        raise ValueError('Use finite non-negative intensities in mm/h.')
+    e = .119 + .0873 * np.log10(np.where(i > 0, i, 1.))
+    return np.where(i == 0, 0., np.where(i > 76, .283, np.maximum(0., e)))
+
+
+def paired_energy(rain, minutes, events):
+    """Preserve the original event windows, eligibility and I30."""
+    rows = []
+    for event in events.itertuples():
+        p = rain.loc[event.start:event.last].to_numpy()
+        rows.append(np.dot(p, log_energy(p * 60 / minutes)))
+    return events.assign(energy_log=rows, EI30_log=np.where(
+        events.eligible, np.asarray(rows) * events.I30, 0.))
+
+
+def energy_lab(annual, paired):
+    dial = w.FloatSlider(description='Rate (mm/h)', min=.1, max=120, step=.1,
+                         value=10, continuous_update=False)
+    usable = annual.loc[annual.usable]
+
+    def show(rate):
+        fig, (a, b) = plt.subplots(1, 2, figsize=(10, 3.8), layout='constrained')
+        x = np.linspace(.1, 120, 1200)
+        for label, fn, color in [('Brown–Foster', lambda i: .29*(1-.72*np.exp(-.05*i)), '#116b74'),
+                                 ('Logarithmic', log_energy, '#b65020')]:
+            a.plot(x, fn(x), label=f'{label} · {fn(rate):.3f}', color=color)
+            a.scatter(rate, fn(rate), color=color)
+        a.set(xlabel='Intensity (mm/h)', ylabel='Unit energy (MJ/ha/mm)', title='One millimetre of rain')
+        a.legend(loc='lower right')
+        if usable.empty and paired.empty:
+            b.text(.5, .5, 'No usable years or retained storms', ha='center', transform=b.transAxes)
+            b.set_axis_off()
+        elif usable.empty:
+            top = paired.nlargest(5, 'EI30')
+            pos = np.arange(len(top))
+            b.bar(pos-.19, top.EI30, .38, color='#116b74')
+            b.bar(pos+.19, top.EI30_log, .38, color='#b65020')
+            b.set(xticks=pos, title='No usable years · individual storms',
+                  ylabel='Storm EI₃₀ (MJ mm ha⁻¹ h⁻¹)')
+            b.set_xticklabels(top.start.dt.strftime('%Y-%m-%d %H:%M'), rotation=30,
+                              ha='right', fontsize=8)
+        else:
+            for shift, col, color in [(-.19, 'annual_R', '#116b74'), (.19, 'R_log', '#b65020')]:
+                b.bar(usable.index + shift, usable[col], .38, color=color)
+            b.set(xticks=usable.index, title='Same storms and usable years',
+                  ylabel='Annual EI₃₀ (MJ mm ha⁻¹ h⁻¹)')
+        plt.show()
+        plt.close(fig)
+    display(dial, w.interactive_output(show, dict(rate=dial)))
+    return dial
+
+
 def export_tables(root, source, minutes, events, annual, daily):
+    choice = w.Dropdown(description='Export R', options=['Brown-Foster', 'Logarithmic']
+                        if 'R_log' in annual else ['Brown-Foster'])
     button = w.Button(description='Save CSV files', icon='save')
     out = w.Output()
     @out.capture(clear_output=True)
     def save(_):
-        path = Path(root) / 'iMPACT-Start' / 'results' / pd.Timestamp.now().strftime('R_%Y%m%d_%H%M%S_%f')
+        model = choice.value
+        path = Path(root) / 'iMPACT-Start' / 'results' / pd.Timestamp.now().strftime(f'R_{model}_%Y%m%d_%H%M%S_%f')
+        storms = events.assign(energy_BF=events.energy, EI30_BF=events.EI30)
+        years = annual.assign(R_BF=annual.annual_R, EI30_sum_BF=annual.EI30_sum)
+        if model == 'Logarithmic':
+            storms = storms.assign(energy=events.energy_log, EI30=events.EI30_log)
+            years = years.assign(annual_R=annual.R_log, EI30_sum=annual.EI30_sum_log)
         path.mkdir(parents=True)
-        events.assign(source=source.name, minutes=minutes).to_csv(path/'storms.csv', index=False)
-        annual.assign(source=source.name, minutes=minutes).to_csv(path/'annual.csv')
+        storms.assign(source=source.name, minutes=minutes, equation=model).to_csv(path/'storms.csv', index=False)
+        years.assign(source=source.name, minutes=minutes, equation=model).to_csv(path/'annual.csv')
         daily.to_csv(path/'Montefrio_daily_MFI.csv')
         print('Saved in', path)
     button.on_click(save)
-    display(button, out)
+    display(choice, button, out)
     return button
