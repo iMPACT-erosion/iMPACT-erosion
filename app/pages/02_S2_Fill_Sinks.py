@@ -25,7 +25,7 @@ def read():
     st.subheader("Where will water escape first?", anchor=False)
     picture, question = st.columns([1, 1.12], gap="medium")
     with picture:
-        st.image(grid_svg(hollow().survey), use_container_width=True)
+        st.image(grid_svg(hollow().survey), width="stretch")
         st.caption("A view from above. Each square is a piece of land 5 metres wide.")
     with question:
         st.write("The centre is **96 m** above sea level. Imagine water rising there. "
@@ -53,7 +53,7 @@ def fill():
         st.caption("Try doubling the width from 5 to 10 m. Predict whether the volume will double.")
     pit = hollow(floor, rim, width)
     with view:
-        st.image(section_svg(pit), use_container_width=True)
+        st.image(section_svg(pit), width="stretch")
         st.caption("Green shows the original ground. Blue shows the height added to the map. "
                    "The vertical scale is exaggerated.")
     a, b, c = st.columns(3)
@@ -73,7 +73,7 @@ def fill():
     with st.expander("Compare the maps before and after filling"):
         for col, label, z in zip(st.columns(2), ["Survey", "After filling"], [pit.survey, pit.surface]):
             col.markdown(f"**{label}**")
-            col.image(grid_svg(z), use_container_width=True)
+            col.image(grid_svg(z), width="stretch")
     st.info("Next · Open **3 · Test**. In an orchard, do the deepest changes account for most of the volume?")
 
 
@@ -174,18 +174,18 @@ def test():
                    f"{data.depth[r,c]*data.dx**2:.2f} m³ to the total.")
     with plot:
         key = f"sink_map_{site}_{mode}"
-        st.plotly_chart(map_figure(data, rank, mode), use_container_width=True, key=key,
+        st.plotly_chart(map_figure(data, rank, mode), width="stretch", key=key,
                         on_select=lambda: choose_point(key, rank_key, n), selection_mode="points",
                         config={"displayModeBar": False})
         st.caption("North is up. Green is lower and brown higher. Darker blue marks a larger rise. "
                    "Rows and columns start at zero.")
     with st.expander("Cut a profile through the selected cell"):
-        st.plotly_chart(profile(data, r, c), use_container_width=True)
+        st.plotly_chart(profile(data, r, c), width="stretch")
         st.caption("Zero marks the selected cell. This west–east slice may miss the lowest exit.")
     if st.checkbox("Explore the filled terrain in 3D"):
         st.caption("Drag to rotate. Blue marks raised ground and red marks your cell. "
                    "Horizontal distances start at the southwest cell centre.")
-        st.plotly_chart(landscape(data, r, c), use_container_width=True)
+        st.plotly_chart(landscape(data, r, c), width="stretch")
     st.markdown("**Which changes would you check first?**")
     maximum = float(np.ceil(np.nanmax(data.depth)*20)/20)
     threshold = st.slider("Flag rises greater than (m)", 0., maximum,
@@ -201,7 +201,7 @@ def test():
             rows, cols = data.rows[:count], data.cols[:count]
             st.dataframe(pd.DataFrame({"Rank": np.arange(1, count+1), "Row": rows, "Column": cols,
                                        "Rise (m)": data.depth[rows, cols].round(4)}),
-                         hide_index=True, use_container_width=True)
+                         hide_index=True, width="stretch")
             st.caption("Enter a rank above to locate that cell on the map.")
     else:
         st.info("No rise exceeds this threshold. Lower it to add cells to the inspection list.")
@@ -240,9 +240,11 @@ def decide(data, point):
     with st.expander("Save the terrain for the Start 3 notebook"):
         st.write("Download the filled terrain, the depth added at every cell and a summary. "
                  "Extract the folder into iMPACT-Start/results and select it under Terrain in the "
-                 "Start 3 notebook. The Streamlit lesson uses its own supplied terrain.")
+                 "Start 3 notebook. The app can repeat this fill directly.")
         st.download_button("Download maps and summary", download(data.site),
                            file_name=f"{data.site}_Fill_Streamlit.zip", mime="application/zip")
+    st.session_state["s2_orchard"] = data.site
+    st.caption("In this session Start 3 will start with the same orchard and repeat this fill.")
     finish("Start 2", "pages/03_S3_Flow_Accumulation.py", "Next · Start 3 · Trace water downhill")
 
 

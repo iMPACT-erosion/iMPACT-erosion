@@ -95,6 +95,14 @@ def load(root,site,maps,choice):
     ensemble = joint.load(root,site,maps,folder)
     data = calibration.prepare(root,ensemble,maps,tracer,sign,boundary=boundary)
     grid,best = _saved(path,data,pct) if path else calibration.fit(data)
+    return replay(data,grid,best,pct,path.name if path else 'Test 9 defaults')
+
+
+def replay(data,grid,best,pct,source):
+    """Reconstruct the frozen predictions without using eastern targets."""
+    ensemble = data.ctx.data
+    site = ensemble.meta['site']
+    tracer,sign,boundary = data.tracer,data.sign,data.boundary
     pool = calibration.accepted(grid,pct)
     rows = grid.loc[grid.index.isin(pool.index.union(best.index))].copy()
     rows['accepted'] = rows.index.isin(pool.index)
@@ -104,7 +112,7 @@ def load(root,site,maps,choice):
     errors = data.target - pred[:,west]
     if not np.allclose(np.sqrt(np.mean(errors**2,axis=1)),rows.RMSE,atol=1e-6):
         raise ValueError('Replay failed to reproduce western errors. Check the original inputs.')
-    settings = dict(ensemble.meta,source=path.name if path else 'Test 9 defaults',tracer=tracer,
+    settings = dict(ensemble.meta,source=source,tracer=tracer,
                     Z_multiplier=sign,allowance_pct=pct,west_max_column=boundary,
                     west=int(west.sum()),east=int((~west).sum()),accepted=len(pool),
                     storage_pct=25,residuals='centred signed west target minus prediction')

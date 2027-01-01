@@ -69,15 +69,19 @@ def default_history(root, site, maps, points):
     return frame, table.index.tolist()
 
 
-def match(root, site, maps, tracer, snapshot, history):
-    orchard = observed_erosion.load_site(root/'Case_studies'/site)
+def western_samples(orchard, maps, tracer):
     raw = orchard.tables[tracer]
     points = raw.loc[maps.valid[raw.row.to_numpy(), raw.col.to_numpy()]].copy()
     # Protect the columns reserved by the calibration exercise before any run-specific filter.
     boundary = points.loc[points.Z >= 0, 'col'].quantile(.70)
     if tracer == 'Pu':
         boundary = min(boundary, points.col.quantile(.70))
-    west = points.loc[points.col <= boundary].copy()
+    return points.loc[points.col <= boundary].copy()
+
+
+def match(root, site, maps, tracer, snapshot, history):
+    orchard = observed_erosion.load_site(root/'Case_studies'/site)
+    west = western_samples(orchard, maps, tracer)
     if snapshot is None:
         static, _ = observed_budget.sample_run(root, orchard, west, None)
     else:
@@ -91,6 +95,16 @@ def match(root, site, maps, tracer, snapshot, history):
             raise ValueError('Check the orchard and retained years in the Test 5 export.')
         past = pd.read_csv(history/'redistribution'/'FRN_means.csv')
         past = past.loc[past.source == tracer]
+    paired = common_samples(west, static, past)
+    print(f'{site} · {tracer} | {len(paired)} common western samples of {len(west)} eligible')
+    print('Test 5 retained years:', ', '.join(map(str, years)))
+    if len(paired) < 2:
+        print('Too few pairs. Try the Test 4 reference or a less restrictive D8 filter.')
+    return paired, years
+
+
+def common_samples(west, static, past):
+    """Use identical checks for in-memory lesson results and notebook exports."""
     paired = west[KEY+['X','Y','Z']].copy()
     for frame, fields in [(static, STATIC), (past, HIST)]:
         paired = paired.merge(frame[KEY+['Z']+fields], on=KEY, how='inner',
@@ -101,11 +115,7 @@ def match(root, site, maps, tracer, snapshot, history):
     for water, tillage, combined in [STATIC[1:], HIST]:
         if not np.allclose(paired[water]+paired[tillage], paired[combined], atol=1e-5):
             raise ValueError('Check water and tillage rates in the selected export.')
-    print(f'{site} · {tracer} | {len(paired)} common western samples of {len(west)} eligible')
-    print('Test 5 retained years:', ', '.join(map(str, years)))
-    if len(paired) < 2:
-        print('Too few pairs. Try the Test 4 reference or a less restrictive D8 filter.')
-    return paired, years
+    return paired
 
 
 def compare(pairs, scores, maps):

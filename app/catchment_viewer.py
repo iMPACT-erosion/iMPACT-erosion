@@ -209,6 +209,15 @@ function renderLocked(idx) {
 
 function renderOverlay(hIdx) {
   aOver.clearRect(0, 0, accOver.width, accOver.height);
+  if (D.mainPath) {
+    aOver.beginPath();
+    for (const id of D.mainPath) {
+      aOver.lineTo((id % W + .5)*S, (Math.floor(id/W) + .5)*S);
+    }
+    aOver.strokeStyle = "#00b7af";
+    aOver.lineWidth = Math.max(2, S * .65);
+    aOver.stroke();
+  }
   // 1) Locked catchment boundary (crisp red-coral)
   const lCells = getBasin(lockedIdx);
   drawBoundary(aOver, lCells, stamp, "rgba(214, 58, 58, 0.92)", 0.0);
@@ -232,6 +241,14 @@ function cellFromEvent(e) {
   const c = Math.floor(((e.clientX - rect.left) / rect.width) * W);
   const r = Math.floor(((e.clientY - rect.top) / rect.height) * H);
   if (r < 0 || r >= H || c < 0 || c >= W) return -1;
+  if (D.mainPath) {
+    let best = -1, distance = Infinity;
+    for (const id of D.mainPath) {
+      const d = (c-id%W)**2 + (r-Math.floor(id/W))**2;
+      if (d < distance) { best = id; distance = d; }
+    }
+    return best;
+  }
   const idx = r * W + c;
   return D.z[idx] === null ? -1 : idx;
 }

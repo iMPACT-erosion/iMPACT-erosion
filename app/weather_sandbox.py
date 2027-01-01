@@ -115,7 +115,7 @@ def weather_lab(sample, row, month, days):
                  help="A larger standard deviation spreads daily temperatures farther from the average.")
     left.caption("Try warming the month by 2 °C. Then widen the spread without moving the average.")
     left.plotly_chart(distribution(sample.temp.dropna(), norm(original.mean, original.sd),
-                                  norm(mean, sd), False), use_container_width=True,
+                                  norm(mean, sd), False), width="stretch",
                       config={"displayModeBar": False})
     right.markdown("**Rainfall**")
     wet = control(right, "wet", "Chance of a rainy day (%)", 0., 100., .1, original.wet*100)
@@ -125,7 +125,7 @@ def weather_lab(sample, row, month, days):
                           "Higher values allow a wider range of daily amounts.")
     trial = Weather(mean, sd, wet/100, depth, original.cv*spread/100)
     right.plotly_chart(distribution(sample.rain[sample.rain > 0], original.rainfall(),
-                                   trial.rainfall(), True), use_container_width=True,
+                                   trial.rainfall(), True), width="stretch",
                        config={"displayModeBar": False})
     st.caption("Bars show recorded days across all years. Lines show the percentage expected in each "
                "interval. At first the two lines overlap. The rain chart includes wet days only, "
@@ -168,7 +168,7 @@ def weather_lab(sample, row, month, days):
     temperature, rain = trial.simulate(month, days, draw)
     st.write(f"Simulated {month_name[month]} · example {draw+1} · **{np.count_nonzero(rain)} wet days** "
              f"· **{rain.sum():.1f} mm** of rain · **{temperature.mean():.1f} °C** on average.")
-    st.plotly_chart(daily_figure(temperature, rain), use_container_width=True,
+    st.plotly_chart(daily_figure(temperature, rain), width="stretch",
                     config={"displayModeBar": False})
     st.caption("Moving a slider reuses the same random draws. Generate another month to see how much "
                "the outcome can vary with identical settings.")

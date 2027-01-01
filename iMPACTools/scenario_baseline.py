@@ -12,7 +12,7 @@ from .catchment_maps import (cell_area_ha, load_rusle_maps, read_aligned_maps,
                              save_maps, write_layer, RUSLE_FILES)
 
 
-def sources(root):
+def source_choices(root):
     choices = []
     for site in ('Montefrio','SantaCruz'):
         folder = root/'Case_studies'/site
@@ -26,7 +26,11 @@ def sources(root):
                 choices.append((section+' · '+path.name,path))
     if not choices:
         raise FileNotFoundError('Restore the case study folders or save a Start 10 or Explore 1 run.')
-    menu = w.Dropdown(options=choices,description='Source',layout=w.Layout(width='95%'))
+    return choices
+
+
+def sources(root):
+    menu = w.Dropdown(options=source_choices(root),description='Source',layout=w.Layout(width='95%'))
     display(menu)
     return menu
 

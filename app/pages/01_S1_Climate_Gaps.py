@@ -39,7 +39,7 @@ def discover(raw):
     week = raw.loc["1996-01-07":"1996-01-13", "rain"]
     diagram, question = st.columns([1.45, 1], gap="medium")
     with diagram:
-        st.image(week_diagram(week), use_container_width=True)
+        st.image(week_diagram(week), width="stretch")
         st.caption("One rain gauge over seven days. The numbers below the tubes are daily totals in millimetres.")
         with st.expander("Read the seven values as text"):
             for day, value in week.items():
@@ -105,7 +105,7 @@ def experiment(raw, params):
     observed = raw.loc[focus, key]
     simulation = filled.loc[focus, key]
     missing = observed.isna()
-    st.plotly_chart(daily_chart(observed, simulation, key), use_container_width=True,
+    st.plotly_chart(daily_chart(observed, simulation, key), width="stretch",
                     config={"displayModeBar": False})
     if not missing.any():
         years = raw.index[monthly & raw[key].isna()].year.unique()
@@ -128,7 +128,7 @@ def experiment(raw, params):
             comparison = pd.DataFrame(table)
             comparison.index = comparison.index.strftime("%d %b %Y")
             st.caption("Rainfall in mm" if key == "rain" else "Temperature in °C")
-            st.dataframe(comparison.round(2), use_container_width=True)
+            st.dataframe(comparison.round(2), width="stretch")
     st.subheader(f"What is typical for {month_name[month]}?", anchor=False)
     p = params.loc[month]
     st.write(f"Across all years, **{p.p_wet:.1%}** of recorded days in this month were wet. "
@@ -143,7 +143,7 @@ def experiment(raw, params):
         table["Wet days (%)"] *= 100
         table[["Rain gaps", "Temperature gaps"]] = raw.isna().groupby(raw.index.month).sum()
         table.index = [month_name[m] for m in table.index]
-        st.dataframe(table.round(3), use_container_width=True)
+        st.dataframe(table.round(3), width="stretch")
     st.info("Next · Open **3 · Test**. Can a plausible monthly total hide errors on individual days?")
     return seed, filled
 
@@ -183,7 +183,7 @@ def investigate(raw, seed):
                     hovertemplate="%{x|%d %b} · %{y:.1f} " + unit + "<extra>" + name + "</extra>")
     fig.update_layout(barmode="group", xaxis=dict(tickformat="%b"), yaxis_title=unit,
                       legend=dict(orientation="h", y=1.03, yanchor="bottom"))
-    st.plotly_chart(clean_plotly(fig, 310), use_container_width=True, config={"displayModeBar": False})
+    st.plotly_chart(clean_plotly(fig, 310), width="stretch", config={"displayModeBar": False})
     worst = (part.Observed - part.Simulated).abs().idxmax()
     st.write(f"On **{worst:%d %B %Y}**, the station measured **{part.loc[worst, 'Observed']:.1f} {unit}** "
              f"and the model gave **{part.loc[worst, 'Simulated']:.1f} {unit}**. "

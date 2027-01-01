@@ -37,7 +37,7 @@ def read():
             "6 squares": "",
         }, "6 squares", "Yes. B and E each pass on two contributions. C sends one and F adds its own.", "flow_guess")
     with picture:
-        st.image(count_svg(correct is True), use_container_width=True)
+        st.image(count_svg(correct is True), width="stretch")
         st.caption("Numbers show accumulated counts." if correct else "Each square contributes one unit. Arrows point downhill.")
         with st.expander("Read the paths as text"):
             st.write("A flows through B to F. D flows through E to F. C flows straight to F.")
@@ -55,7 +55,7 @@ def route():
     trial = routes(drop)
     for col, method, values in zip(st.columns(2), METHODS, (trial.single, trial.split)):
         col.markdown(f"**{method}**")
-        col.image(paths_svg(values), use_container_width=True)
+        col.image(paths_svg(values), width="stretch")
     winner = "east" if trial.single[0] else "south-east"
     st.write(f"D8 sends everything **{winner}**. The east slope is **20%** and the diagonal slope is "
              f"**{trial.grades[1]:.1%}**. Multiple flow shares the contribution among downhill neighbours "
@@ -67,7 +67,7 @@ def route():
         st.dataframe(pd.DataFrame({"Direction": ["East", "South-east", "South"], "Drop (m)": trial.drops,
                                    "Distance (m)": trial.distances, "Slope (%)": 100*trial.grades,
                                    "Share (%)": 100*trial.split}).round(2),
-                     hide_index=True, use_container_width=True)
+                     hide_index=True, width="stretch")
         st.write(f"All three shares together account for **{trial.split.sum():.0%}** of the starting contribution.")
     st.info("Next · Open **3 · Test**. Will the two rules give the same answer at every point?")
 
@@ -115,9 +115,12 @@ def pick_cell(chart, prefix):
 def test():
     st.subheader("Follow one point across both maps", anchor=False)
     a, b = st.columns(2)
-    site = a.selectbox("Orchard", list_sites("topo/dem_fill.tif"),
+    sites = list_sites("topo/dem_fill.tif")
+    previous = st.session_state.get("s2_orchard")
+    site = a.selectbox("Orchard", sites, index=sites.index(previous) if previous in sites else 0,
                        format_func=lambda s: {"Montefrio": "Montefrío", "SantaCruz": "Santa Cruz"}.get(s, s))
-    source = b.selectbox("Terrain", ["Supplied surface", "Repeat the Start 2 fill"])
+    source = b.selectbox("Terrain", ["Supplied surface", "Repeat the Start 2 fill"],
+                         index=int(previous==site),key="s3_terrain_"+site)
     survey = source != "Supplied surface"
     data = orchard(site, survey)
     st.caption(f"Each square is {data.dx:g} m wide. Filling raised {data.raised:,} cells on this input. "
@@ -136,13 +139,15 @@ def test():
     plot, pick = st.columns([1.85, 1], gap="medium")
     with pick:
         h, w = data.d8.shape
-        r = st.number_input("Row", 0, h-1, int(rr), key=prefix+"_r")
-        c = st.number_input("Column", 0, w-1, int(cc), key=prefix+"_c")
+        st.session_state.setdefault(prefix+"_r", int(rr))
+        st.session_state.setdefault(prefix+"_c", int(cc))
+        r = st.number_input("Row", 0, h-1, key=prefix+"_r")
+        c = st.number_input("Column", 0, w-1, key=prefix+"_c")
         st.metric("Single path", f"{data.d8[r,c]:.4f} ha")
         st.metric("Multiple paths", f"{data.multi[r,c]:.4f} ha")
     with plot:
         key = prefix+"_map"
-        st.plotly_chart(accumulation_map(data, method, r, c), key=key, use_container_width=True,
+        st.plotly_chart(accumulation_map(data, method, r, c), key=key, width="stretch",
                         on_select=lambda: pick_cell(key, prefix), selection_mode="points",
                         config={"displayModeBar": False})
         st.caption("North is up. Both maps use the same logarithmic colour scale to reveal small tributaries.")
@@ -168,7 +173,7 @@ def test():
                           mode="markers", marker=dict(size=5, color="#e13a21"), name="Your cell")
         fig.update_layout(scene=dict(aspectmode="data", xaxis_title="East (m)", yaxis_title="North (m)",
                                      zaxis_title="Height (m)"), uirevision=prefix)
-        st.plotly_chart(clean_plotly(fig, 420), use_container_width=True)
+        st.plotly_chart(clean_plotly(fig, 420), width="stretch")
     st.info("Next · Open **4 · Decide**. Would both rules mark your point as a channel?")
     return data, survey, r, c
 
@@ -178,6 +183,9 @@ def decide(data, survey, r, c):
     st.write("A square becomes a possible channel when its contributing area exceeds a chosen limit. "
              "Start at half a hectare, then halve the limit. Which smaller branches appear?")
     cutoff = st.slider("Area threshold (ha)", .05, 3., .50, .05)
+    st.session_state["s3_flow"] = dict(site=data.site, row=int(r), col=int(c), cutoff=cutoff,
+                                       source="Repeat the Start 2 fill" if survey else "Supplied surface")
+    st.caption("Start 4 can reuse this terrain, selected cell and channel threshold in this session.")
     classes = channels(data, cutoff)
     counts = [int((classes == i).sum()) for i in range(4)]
     for col, label, count in zip(st.columns(3), LABELS[1:], counts[1:]):
@@ -189,7 +197,7 @@ def decide(data, survey, r, c):
         hovertemplate="Row %{y} · column %{x}<br>%{text}<extra></extra>",
     ))
     st.markdown("**:orange[Orange]** · D8 only　 **:green[Teal]** · Multiple only　 **:blue[Dark blue]** · Both")
-    st.plotly_chart(fit_map(fig, classes.shape, r, c), use_container_width=True,
+    st.plotly_chart(fit_map(fig, classes.shape, r, c), width="stretch",
                     config={"displayModeBar": False})
     st.write(f"**{LABELS[int(classes[r,c])]}** at your red ring · row {r}, column {c}. "
              f"Single path **{data.d8[r,c]:.4f} ha** · multiple paths **{data.multi[r,c]:.4f} ha**.")
@@ -206,7 +214,7 @@ def decide(data, survey, r, c):
     with st.expander("Save both networks for the Start 4 notebook"):
         st.write("The ZIP includes terrain, slope, D8 direction, both accumulation maps, masks and routing tables. "
                  "Extract the folder into iMPACT-Start/results and select it under Terrain in notebook 4. "
-                 "The next Streamlit page uses its supplied terrain.")
+                 "Start 4 also accepts these settings directly in this session.")
         st.caption("Mask values are zero for hillslopes. Channel cells are marked as missing. "
                    "The files labelled Dinf use proportional multiple flow across all downhill neighbours, "
                    "which can include more than two directions.")

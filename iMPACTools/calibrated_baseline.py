@@ -40,7 +40,7 @@ def selector(root, source):
 
 
 def _process(root,site,maps,choice):
-    from . import process_validation, multimodel, structural
+    from . import process_validation
     if isinstance(choice,str):
         spec = (None,choice,1)
     else:
@@ -52,8 +52,12 @@ def _process(root,site,maps,choice):
     with redirect_stdout(StringIO()):
         replay = process_validation.load(root,site,maps,spec)
     best = replay.rows.loc[replay.rows.RMSE.idxmin()]
-    water,law = best.model.split('_')
-    ensemble = replay.ensemble
+    return western_source(root,site,maps,replay,best)
+
+
+def water_factors(root,site,maps,ensemble,water):
+    """Recover the two spatial factors for a frozen Start 10 water formulation."""
+    from . import multimodel, structural
     info = ensemble.meta
     terms = ensemble.table.loc[water]
     mask = ensemble.mask
@@ -86,16 +90,27 @@ def _process(root,site,maps,choice):
     expected = ensemble.rates[ensemble.table.index.get_loc(water)]
     if not np.allclose((terms.R*K*LS*info['C']*info['P'])[mask],expected,rtol=1e-5,atol=1e-8):
         raise ValueError('The original K and LS no longer reproduce this formulation.')
-    metadata = dict(model=best.model,calibration=replay.settings['source'],tracer=spec[1],
+    return K,LS
+
+
+def western_source(root,site,maps,replay,best):
+    tracer,sign = replay.settings['tracer'],replay.settings['Z_multiplier']
+    water,law = best.model.split('_')
+    ensemble = replay.ensemble
+    info = ensemble.meta
+    terms = ensemble.table.loc[water]
+    terrain = info['terrain']
+    K,LS = water_factors(root,site,maps,ensemble,water)
+    metadata = dict(model=best.model,calibration=replay.settings['source'],tracer=tracer,
                     accepted_sets=replay.settings['accepted'],allowance_pct=replay.settings['allowance_pct'],
-                    Z_multiplier=spec[2],objective='Western net redistribution RMSE',
+                    Z_multiplier=sign,objective='Western net redistribution RMSE',
                     west_RMSE=best.RMSE,TC0=best.TC0,k=best.k,tillage_law=law,
                     R_source=info['record'],R_years=info['years'],K_source=info['soil'],
                     LS_source=terrain,CP_source='Test 9 fitted C and Start 10 P',
                     R_equation=terms['R equation'],K_equation=terms['K equation'],
                     S_equation=terms['S equation'],scenario=info['scenario'],ensemble=info['ensemble'])
-    print(f"Western fit · {best.model} | {spec[1]} | assumed positive Z = "
-          f"{'loss' if spec[2]==1 else 'gain'} | net RMSE {best.RMSE:.2f} t/ha/yr")
+    print(f"Western fit · {best.model} | {tracer} | assumed positive Z = "
+          f"{'loss' if sign==1 else 'gain'} | net RMSE {best.RMSE:.2f} t/ha/yr")
     print(f"{info['scenario']} | Gross source only. TC₀ and k belong to the net fit.")
     print(f"One of {metadata['accepted_sets']} sets within {metadata['allowance_pct']:g}% of the western minimum.")
     if best.k == 0:

@@ -106,7 +106,7 @@ with story:
     if st.button("Follow the soil downstream", type="primary"):
         st.switch_page(catalogue["Start 11"][0])
 with picture:
-    st.image(valley_svg(retention), use_container_width=True)
+    st.image(valley_svg(retention), width="stretch")
 
 st.header("What would you like to find out?", anchor=False)
 st.write("Pick a question to see a suggested route. Open any lesson and try changing one thing at a time.")

@@ -73,7 +73,14 @@ def load(root,folder):
     if source.startswith('Montefrio_Mitigation_'):
         saved = root/'iMPACT-Explore'/'results'
         cost_folder = next((p for p in saved.glob('Montefrio_Mitigation_*') if p.name==source),None)
-        if cost_folder is None:
+        if cost_folder is None and folder_name.startswith('Montefrio_Seasonal_') and all(
+                field in meta for field in ('cover_cost', 'strip_cost', 'budget')):
+            row = meta.iloc[0]
+            cover,strip,budget = float(row.cover_cost),float(row.strip_cost),float(row.budget)
+            if not np.isfinite([cover,strip,budget]).all() or min(cover,strip,budget)<0:
+                raise ValueError('Check the archived Explore 8 costs.')
+            note = 'Explore 8 prices saved with the seasonal experiment.'
+        elif cost_folder is None:
             note = 'Original cost folder missing. Illustrative €200/€400 rates and €1,200 ceiling applied.'
         else:
             row = pd.read_csv(cost_folder/'summary.csv').iloc[0]

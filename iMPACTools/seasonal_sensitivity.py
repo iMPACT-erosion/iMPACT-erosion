@@ -92,13 +92,13 @@ def load(root, folder):
                            source=folder.name if folder else 'Explore 8 default')
 
 
-def scores(X, y, seed, repeats=20, factors=FACTORS):
+def scores(X, y, seed, repeats=20, factors=FACTORS, bins=8):
     if np.ptp(y)==0:
         return pd.DataFrame(np.nan,index=factors+['Dummy'],columns=['p05','PAWN','p95'])
     state = np.random.get_state()
     try:
         np.random.seed(seed)
-        median,_,_,dummy = PAWN.pawn_indices(X,y,8,Nboot=repeats,dummy=True)
+        median,_,_,dummy = PAWN.pawn_indices(X,y,bins,Nboot=repeats,dummy=True)
     finally:
         np.random.set_state(state)
     bounds = np.percentile(np.column_stack([median,dummy]),[5,50,95],axis=0).T

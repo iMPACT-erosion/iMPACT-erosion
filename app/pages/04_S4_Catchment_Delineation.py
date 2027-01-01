@@ -44,7 +44,7 @@ def read():
         st.write("**A · 3 squares** on the left branch." if gauge == "A" else
                  "**B · 6 squares**. Moving just one square doubles the area.")
     with picture:
-        st.image(branches_svg(gauge), use_container_width=True)
+        st.image(branches_svg(gauge), width="stretch")
         st.caption("The red ring marks the gauge. Green squares drain to it. White squares do not.")
         with st.expander("Read the sketch as text"):
             st.write("Two squares flow to A. A and a second branch of two squares meet at B. "
@@ -59,19 +59,29 @@ def select_rank(key, value):
 def move():
     st.subheader("Move the outlet", anchor=False)
     a, b = st.columns(2)
-    site = a.selectbox("Orchard", list_sites("topo/dem_fill.tif"),
+    sites = list_sites("topo/dem_fill.tif")
+    previous = st.session_state.get("s3_flow", {})
+    last = previous.get("site", st.session_state.get("s2_orchard"))
+    site = a.selectbox("Orchard", sites, index=sites.index(last) if last in sites else 0,
                        format_func=lambda s: {"Montefrio": "Montefrío", "SantaCruz": "Santa Cruz"}.get(s, s))
     runs = ROOT / "iMPACT-Start" / "results"
     choices = {"Supplied surface": "Supplied surface", "Repeat the Start 2 fill": "Repeat the Start 2 fill"}
     for kind in ("Fill", "Flow"):
         for path in sorted(runs.glob(f"{site}_{kind}_*/dem_fill.tif"), reverse=True):
             choices[path.parent.name] = str(path)
-    name = b.selectbox("Terrain", list(choices), key=f"terrain_{site}")
+    initial = previous.get("source","Repeat the Start 2 fill") if site==last else "Supplied surface"
+    name = b.selectbox("Terrain", list(choices), index=list(choices).index(initial), key=f"terrain_{site}")
     source = choices[name]
     data, payload = terrain(site, source)
     prefix = f"gauge_{site}_{name}"
     rank_key, map_key = prefix+"_rank", prefix+"_map"
-    st.write("Start at the point with the largest upstream area. Try **A** on a tributary, "
+    linked = previous.get("site")==site and previous.get("source")==source
+    initial_rank = 1
+    if linked:
+        position = np.ravel_multi_index((previous["row"],previous["col"]),data.flow.z.shape)
+        initial_rank = max(1,int(data.ranks[position]))
+        st.caption(f"Start 3 · row {previous['row']}, column {previous['col']} · {previous['cutoff']:.2f} ha threshold.")
+    st.write("Try **A** on a tributary, "
              "then **B** one cell downstream. Predict how much the boundary will grow.")
     a, b, reset = st.columns(3)
     if data.pair:
@@ -79,6 +89,7 @@ def move():
         a.button("A · Above junction", on_click=select_rank, args=(rank_key, data.ranks[before]))
         b.button("B · At junction", on_click=select_rank, args=(rank_key, data.ranks[after]))
     reset.button("Largest area", on_click=select_rank, args=(rank_key, 1))
+    st.session_state.setdefault(rank_key, initial_rank)
     rank = st.number_input("Outlet rank by upstream area", 1, len(data.ranked), key=rank_key,
                            help="Try 1, 10 and 100. Consecutive ranks can be far apart on the map.")
     outlet = int(data.ranked[rank-1])
@@ -96,7 +107,7 @@ def move():
         fig = go.Figure(go.Heatmap(z=np.log10(data.flow.d8), colorscale="Blues", showscale=False))
         fig.add_scatter(x=[c], y=[r], marker_color="red")
         fig.update_yaxes(autorange="reversed", scaleanchor="x")
-        st.plotly_chart(clean_plotly(fig), use_container_width=True)
+        st.plotly_chart(clean_plotly(fig), width="stretch")
     st.write(f"**Selected outlet · row {r}, column {c}** · "
              f"{data.flow.d8[r,c]*data.cell_ha:.4f} ha. Rows and columns start at zero.")
     if data.pair and outlet in data.pair:
@@ -147,7 +158,7 @@ def test(data, basin):
                           marker=dict(size=5, color="#ce3625"), name="Gauge")
         fig.update_layout(scene=dict(aspectmode="data", xaxis_title="East (m)", yaxis_title="North (m)",
                                      zaxis_title="Height (m)"))
-        st.plotly_chart(clean_plotly(fig, 400), use_container_width=True)
+        st.plotly_chart(clean_plotly(fig, 400), width="stretch")
         st.caption("Drag to rotate. Darker blue marks a larger upstream area. Distances are relative to the upper left cell.")
     st.info("Next · Open **4 · Decide**. Which land would you retain for modelling hillslope erosion?")
 
@@ -157,7 +168,10 @@ def decide(data, source, basin):
     r, c = np.unravel_index(basin.outlet, basin.inside.shape)
     st.write(f"Your catchment drains to **row {r}, column {c}**. A possible channel starts where the "
              "upstream area exceeds the threshold. Halve the threshold and watch the land available for hillslope modelling.")
-    cutoff = st.slider("Channel threshold (ha)", .05, 3., .50, .05)
+    flow = st.session_state.get("s3_flow", {})
+    linked = flow.get("site")==data.site and flow.get("source")==source
+    cutoff = st.slider("Channel threshold (ha)", .05, 3., flow["cutoff"] if linked else .50, .05,
+                       key=f"s4_threshold_{data.site}_{source}")
     if basin.area <= cutoff:
         st.info("This catchment is too small to exceed the threshold. Lower it or select a larger area in Move.")
     classes = channels(basin, cutoff)
@@ -180,7 +194,7 @@ def decide(data, source, basin):
     fig.update_yaxes(autorange="reversed", scaleanchor="x", visible=False)
     fig.update_xaxes(visible=False)
     fig.update_layout(showlegend=False)
-    st.plotly_chart(clean_plotly(fig, 355), use_container_width=True)
+    st.plotly_chart(clean_plotly(fig, 355), width="stretch")
     st.caption("Pale green · hillslope in both models. Orange · D8 channel only. Teal · multiple flow channel only. "
                "Dark blue · both show a channel. Red ring · your gauge.")
     st.write(f"The methods disagree on **{np.isin(classes,[1,2]).sum():,} squares**. "

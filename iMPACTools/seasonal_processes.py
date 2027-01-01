@@ -99,7 +99,7 @@ def process_inputs(X, seed, capacity, depth):
     return np.column_stack([X, extra])
 
 
-def analyse(ctx, plan, X, seed, capacity, depth):
+def analyse(ctx, plan, X, seed, capacity, depth, bins=8):
     x = process_inputs(X, seed, capacity, depth)
     ref, treated = simulate(ctx, plan, np.vstack([np.r_[np.ones(7), 20., .15], x]))
     nominal = {}
@@ -117,7 +117,7 @@ def analyse(ctx, plan, X, seed, capacity, depth):
             for name, y in zip(prior.NAMES, models):
                 key = y.tobytes()
                 if key not in cache:
-                    cache[key] = lab.scores(x, y.copy(), seed, factors=FACTORS)
+                    cache[key] = lab.scores(x, y.copy(), seed, factors=FACTORS, bins=bins)
                 frames[question, metric, name] = cache[key]
     scores = pd.concat(frames, names=['question','metric','model','factor'])
     settings = dict(plan=plan, passes=ctx.passes, ensemble=ctx.ensemble, TC0_pct=capacity,

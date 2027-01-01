@@ -80,7 +80,7 @@ def load_inputs(root, selection, R, C, P):
     method = 'IDW' if not soil else ('IDW power 2' if soil.suffix=='.xlsx' else soil.stem)
     record = dict(site=site,R=R,C=C,P=P,R_source=source,R_years=years,
                   R_run=rain.parent.name if rain else 'Manual',K_method=method,
-                  K_source=str(soil.relative_to(root)) if soil else 'Supplied IDW map',
+                  K_source=str(soil.relative_to(root) if soil.is_relative_to(root) else soil.relative_to(soil.parent.parent)) if soil else 'Supplied IDW map',
                   LS_source=ls_source,CP_source=cp.parent.name if cp else 'Manual',
                   grid_crs=str(maps.grid['crs']),area_ha=maps.area)
     print(f'{site} | {maps.grid["crs"]} | {maps.cell_ha:.4f} ha per cell')
